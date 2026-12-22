@@ -1,8 +1,8 @@
 {
   "name": "ln-general-file-share-bot",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
-  "description": "Telegram file sharing bot with styled welcome card, force-join channel verification, per-file lock, deep links, and Firebase Realtime Database",
+  "description": "Telegram file sharing bot with styled welcome card, force-join channel verification, per-file password lock, deep links, and Firebase Realtime Database",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "dependencies": {

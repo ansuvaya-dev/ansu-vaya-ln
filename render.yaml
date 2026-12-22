@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: ln-file-share-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: FIREBASE_DATABASE_URL
+        sync: false
+      - key: BOT_USERNAME
+        sync: false
+      - key: UPDATES_CHANNEL
+        sync: false
+      - key: CHANNEL_CHAT_ID
+        sync: false
+      - key: SUPPORT_URL
+        sync: false
+      - key: RENDER_EXTERNAL_URL
+        sync: false
