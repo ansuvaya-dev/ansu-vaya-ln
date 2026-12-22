@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: ln-file-share-bot
+    name: ln-file-store-bot
     runtime: node
     plan: free
     buildCommand: npm install

@@ -1,8 +1,8 @@
 {
-  "name": "ln-general-file-share-bot",
-  "version": "1.6.0",
+  "name": "ln-file-store-bot",
+  "version": "1.7.0",
   "private": true,
-  "description": "Telegram file sharing bot with styled user card, per-file password lock, deep links, and Firebase Realtime Database",
+  "description": "Ln File Store Telegram bot with styled user card, direct admin support relay, per-file password lock, deep links, and Firebase Realtime Database",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "dependencies": {

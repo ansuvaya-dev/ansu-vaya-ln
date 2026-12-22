@@ -5,7 +5,8 @@ const TelegramBot = require("node-telegram-bot-api");
 const TOKEN = process.env.BOT_TOKEN;
 const DB = (process.env.FIREBASE_DATABASE_URL || "").replace(/\/+$/, "");
 const ENV_CHANNEL = (process.env.UPDATES_CHANNEL || "").trim();
-const SUPPORT_URL = (process.env.SUPPORT_URL || "https://t.me/web_and_bot_support").trim();
+const SUPPORT_HANDLE = "@lnsupportteam";
+const SUPPORT_URL = (process.env.SUPPORT_URL || "https://t.me/lnsupportteam").trim();
 const PORT = process.env.PORT || 3000;
 const KEEP_ALIVE_URL = (process.env.SELF_PING_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
 let BOT_USERNAME = (process.env.BOT_USERNAME || "").replace(/^@/, "").trim();
@@ -66,18 +67,22 @@ async function db(dbPath, method = "GET", body) {
   return response.status === 204 ? null : response.json();
 }
 async function getData(dbPath) { return (await db(dbPath)) || {}; }
+async function getAdminId() {
+  const config = await getData("botConfig");
+  return String(config.adminId || "").trim();
+}
 async function getChannel() {
   const cfg = await getData("botConfig");
   const saved = String(cfg.updatesChannel || "").trim();
   return saved || ENV_CHANNEL;
 }
 async function isAdmin(id) {
-  const config = await getData("botConfig");
-  return String(config.adminId || "") === String(id);
+  const adminId = await getAdminId();
+  return adminId !== "" && adminId === String(id);
 }
 async function claimFirstAdmin(id) {
   const current = await db("botConfig/adminId");
-  if (current === null) {
+  if (current === null || current === "") {
     await db("botConfig/adminId", "PUT", String(id));
     const saved = await db("botConfig/adminId");
     return String(saved) === String(id);
@@ -138,18 +143,18 @@ async function sendWelcomeCard(chatId, msgFrom) {
   const lines = [
     `🎬 *WELCOME, ${firstName}* 👾!`,
     ``,
-    `✨ *CONTENT PROVIDER* — SECURE CONTENT DELIVERY`,
+    `✨ *Ln File Store* — SECURE CONTENT DELIVERY`,
     `━━━━━━━━━━━━━━━━━━━━`,
     `🔐 *ACCESS FILES:* ENTER PASSWORD TO GET YOUR CONTENT`,
     `🆘 *সাপোর্ট / LIVE SUPPORT:* DESCRIBE YOUR PROBLEM AND SEND A SCREENSHOT`,
     `⚡ *FAST & SECURE:* ENCRYPTED CONTENT DELIVERY`,
     `━━━━━━━━━━━━━━━━━━━━`,
-    `📞 SUPPORT: ${SUPPORT_URL ? SUPPORT_URL : "unavailable ❌"}`
+    `📞 SUPPORT/ADMIN: ${SUPPORT_HANDLE}`
   ];
 
   const rows = [
     [{ text: "🗂 GET CONTENT", callback_data: "user_browse" }],
-    [{ text: "🆘 সাপোর্ট / LIVE SUPPORT", url: SUPPORT_URL || "https://t.me/web_and_bot_support" }],
+    [{ text: "🆘 সাপোর্ট / LIVE SUPPORT", callback_data: "user_support" }],
     [{ text: "ℹ️ HOW TO USE", callback_data: "user_how_to_use" }]
   ];
 
@@ -172,8 +177,8 @@ async function sendMainMenu(chatId, fromId, msgFrom) {
   }
   await bot.sendMessage(
     chatId,
-    "Welcome to the File Sharing Bot.\nAdmin buttons (including Set Channel) are in your keyboard below.",
-    { reply_markup: adminReplyKeyboard }
+    "Welcome to *Ln File Store* Admin Panel.\nSupport/Admin: @lnsupportteam",
+    { parse_mode: "Markdown", reply_markup: adminReplyKeyboard }
   );
 }
 
@@ -234,6 +239,38 @@ async function sendFileList(chatId, query = "") {
   }
 }
 
+async function forwardSupportToAdmin(msg) {
+  const adminId = await getAdminId();
+  const userId = msg.from.id;
+  const username = msg.from.username ? `@${msg.from.username}` : "no username";
+  const name = safeName(msg.from.first_name || "User");
+  const header = `📩 *Ln File Store Support Request*\nFrom: ${name} (${username})\nID: \`${userId}\``;
+
+  if (!adminId) {
+    return bot.sendMessage(msg.chat.id, `Admin is not configured yet. Please contact ${SUPPORT_HANDLE}.`);
+  }
+
+  if (msg.photo && msg.photo.length) {
+    const bestPhoto = msg.photo[msg.photo.length - 1].file_id;
+    const cap = `${header}\nMessage: ${safeName(msg.caption || "(photo attached)")}`;
+    await bot.sendPhoto(adminId, bestPhoto, { caption: cap, parse_mode: "Markdown" });
+  } else {
+    const bodyText = `${header}\nMessage:\n${msg.text || "(empty)"}`;
+    await bot.sendMessage(adminId, bodyText, { parse_mode: "Markdown" });
+  }
+
+  await db(`supportTickets/${Date.now()}_${userId}`, "PUT", {
+    userId,
+    username,
+    name,
+    text: msg.text || msg.caption || "",
+    createdAt: Date.now()
+  }).catch(() => {});
+
+  sessions.delete(userId);
+  await bot.sendMessage(msg.chat.id, `✅ Your message has been sent to Admin (${SUPPORT_HANDLE}).`);
+}
+
 bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
   const chatId = msg.chat.id;
   const userId = msg.from.id;
@@ -261,7 +298,7 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
 
     await sendMainMenu(chatId, userId, msg.from);
   } catch (e) {
-    console.error(e);
+    console.error("Start error:", e);
     bot.sendMessage(chatId, "Setup error. Check Firebase URL and database rules.");
   }
 });
@@ -290,6 +327,19 @@ bot.on("message", async msg => {
 
   if (MENU_BUTTONS.has(text)) {
     sessions.delete(userId);
+  }
+
+  const session = sessions.get(userId);
+
+  // Support relay (text or screenshot/photo)
+  if (session && session.action === "support_message") {
+    try {
+      await forwardSupportToAdmin(msg);
+      return;
+    } catch (e) {
+      console.error("Support relay error:", e);
+      return bot.sendMessage(chatId, `Could not forward message. Please contact ${SUPPORT_HANDLE}.`);
+    }
   }
 
   if (msg.document) {
@@ -337,9 +387,10 @@ bot.on("message", async msg => {
     case BTN_ACCOUNT:
       return bot.sendMessage(chatId, `Your Telegram ID: ${userId}`);
     case BTN_ABOUT:
-      return bot.sendMessage(chatId, "A simple file sharing bot. Files are shared with instant Telegram deep links.");
+      return bot.sendMessage(chatId, `Ln File Store — Support/Admin: ${SUPPORT_HANDLE}`);
     case BTN_HELP:
-      return bot.sendMessage(chatId, "1) Tap Get Content or open a shared file link.\n2) If locked, enter the password.\n3) Use Support for help.");
+      sessions.set(userId, { action: "support_message" });
+      return bot.sendMessage(chatId, `🆘 Write what you need help with (you can also attach a screenshot). It will go straight to ${SUPPORT_HANDLE}.`);
     case BTN_UPLOAD:
       if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "Admin access only.");
       sessions.set(userId, { action: "await_upload" });
@@ -369,7 +420,6 @@ bot.on("message", async msg => {
     }
   }
 
-  const session = sessions.get(userId);
   if (session) {
     if (session.action === "set_channel") {
       if (!(await isAdmin(userId))) {
@@ -468,11 +518,20 @@ bot.on("callback_query", async q => {
       await bot.answerCallbackQuery(q.id);
       return sendFileList(chatId);
     }
+    if (data === "user_support") {
+      sessions.set(userId, { action: "support_message" });
+      await bot.answerCallbackQuery(q.id);
+      return bot.sendMessage(
+        chatId,
+        `🆘 Write what you need help with (screenshot o dite paren). Direct *${SUPPORT_HANDLE}* admin-er kache chole jabe.\nDirect link: ${SUPPORT_URL}`,
+        { parse_mode: "Markdown" }
+      );
+    }
     if (data === "user_how_to_use") {
       await bot.answerCallbackQuery(q.id);
       return bot.sendMessage(
         chatId,
-        "ℹ️ *How To Use*\n1) Tap *GET CONTENT* or open a shared file link.\n2) If a file is locked, send its password to unlock.\n3) Use *সাপোর্ট / LIVE SUPPORT* if you need help.",
+        `ℹ️ *How To Use*\n1) Tap *GET CONTENT* or open a shared file link.\n2) If a file is locked, send its password to unlock.\n3) Tap *সাপোর্ট / LIVE SUPPORT* to message ${SUPPORT_HANDLE} directly.`,
         { parse_mode: "Markdown" }
       );
     }
@@ -511,7 +570,7 @@ bot.on("callback_query", async q => {
       return bot.sendMessage(chatId, "File deleted.");
     }
   } catch (e) {
-    console.error(e);
+    console.error("Callback error:", e);
     await bot.sendMessage(chatId, "Action failed. Please check bot logs and Firebase configuration.");
   } finally {
     bot.answerCallbackQuery(q.id).catch(() => {});
