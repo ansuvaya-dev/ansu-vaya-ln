@@ -5,7 +5,6 @@ const TelegramBot = require("node-telegram-bot-api");
 const TOKEN = process.env.BOT_TOKEN;
 const DB = (process.env.FIREBASE_DATABASE_URL || "").replace(/\/+$/, "");
 const ENV_CHANNEL = (process.env.UPDATES_CHANNEL || "").trim();
-const ENV_CHANNEL_CHAT_ID = (process.env.CHANNEL_CHAT_ID || "").trim();
 const SUPPORT_URL = (process.env.SUPPORT_URL || "https://t.me/web_and_bot_support").trim();
 const PORT = process.env.PORT || 3000;
 const KEEP_ALIVE_URL = (process.env.SELF_PING_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
@@ -55,12 +54,6 @@ function normalizeChannel(input) {
   if (/^https?:\/\/(t\.me|telegram\.me|telegram\.dog)\/\S+$/i.test(raw)) return raw;
   if (/^[a-zA-Z0-9_]{4,}$/.test(raw)) return `https://t.me/${raw}`;
   return "";
-}
-
-function extractChatIdFromChannel(channelUrl) {
-  if (ENV_CHANNEL_CHAT_ID) return ENV_CHANNEL_CHAT_ID;
-  const match = String(channelUrl || "").match(/(?:t\.me|telegram\.me|telegram\.dog)\/([a-zA-Z0-9_]{4,})$/i);
-  return match ? `@${match[1]}` : "";
 }
 
 async function db(dbPath, method = "GET", body) {
@@ -139,57 +132,35 @@ function safeName(value) {
   return String(value || "File").replace(/[<>]/g, "").trim().slice(0, 100) || "File";
 }
 
-async function checkChannelMembership(userId) {
-  const channelUrl = await getChannel();
-  if (!channelUrl) return { required: false, joined: true, channelUrl: "" };
-  const targetChat = extractChatIdFromChannel(channelUrl);
-  if (!targetChat) return { required: true, joined: false, channelUrl, reason: "missing_chat_id" };
-  try {
-    const member = await bot.getChatMember(targetChat, userId);
-    const ok = ["creator", "administrator", "member", "restricted"].includes(member.status) && member.is_member !== false;
-    return { required: true, joined: ok, channelUrl };
-  } catch (err) {
-    console.error("Channel membership check failed:", err.message);
-    return { required: true, joined: false, channelUrl, reason: "check_failed" };
-  }
-}
-
-async function sendJoinGate(chatId, channelUrl, fileId = "") {
-  const verifyData = fileId ? `verify:${fileId}` : "verify:browse";
-  const rows = [
-    [{ text: "📢 Join Channel", url: channelUrl }],
-    [{ text: "✅ Verify & Unlock", callback_data: verifyData }]
-  ];
-  await bot.sendMessage(
-    chatId,
-    `🔒 *Channel Verification Required*\n\nPlease join our channel first, then tap *Verify & Unlock* to continue.\n\n🔗 ${channelUrl}`,
-    { parse_mode: "Markdown", reply_markup: { inline_keyboard: rows } }
-  );
-}
-
 async function sendWelcomeCard(chatId, msgFrom) {
   const firstName = safeName((msgFrom && msgFrom.first_name) || "User");
-  const cardText = [
-    `🎬 *Welcome, ${firstName}* 👾!`,
+  const channel = await getChannel();
+  const lines = [
+    `🎬 *WELCOME, ${firstName}* 👾!`,
     ``,
-    `✨ *Content Provider* — Secure Content Delivery`,
+    `✨ *CONTENT PROVIDER* — SECURE CONTENT DELIVERY`,
     `━━━━━━━━━━━━━━━━━━━━`,
-    `🔐 *Access Files:* Enter password if locked or use deep link`,
-    `🆘 *Support / Live Support:* Describe your problem & send a screenshot`,
-    `⚡ *Fast & Secure:* Encrypted content delivery`,
+    `🔐 *ACCESS FILES:* ENTER PASSWORD TO GET YOUR CONTENT`,
+    `🆘 *সাপোর্ট / LIVE SUPPORT:* DESCRIBE YOUR PROBLEM AND SEND A SCREENSHOT`,
+    `⚡ *FAST & SECURE:* ENCRYPTED CONTENT DELIVERY`,
     `━━━━━━━━━━━━━━━━━━━━`,
-    `📞 Support: ${SUPPORT_URL}`
-  ].join("\n");
+    `📞 SUPPORT: ${SUPPORT_URL ? SUPPORT_URL : "unavailable ❌"}`
+  ];
 
-  const inlineKeyboard = {
-    inline_keyboard: [
-      [{ text: "🗂 Get Content", callback_data: "user_browse" }],
-      [{ text: "🆘 সাপোর্ট / Live Support", url: SUPPORT_URL }],
-      [{ text: "ℹ️ How To Use", callback_data: "user_how_to_use" }]
-    ]
-  };
+  const rows = [
+    [{ text: "🗂 GET CONTENT", callback_data: "user_browse" }],
+    [{ text: "🆘 সাপোর্ট / LIVE SUPPORT", url: SUPPORT_URL || "https://t.me/web_and_bot_support" }],
+    [{ text: "ℹ️ HOW TO USE", callback_data: "user_how_to_use" }]
+  ];
 
-  await bot.sendMessage(chatId, cardText, { parse_mode: "Markdown", reply_markup: inlineKeyboard });
+  if (channel) {
+    rows.splice(1, 0, [{ text: "📢 JOIN CHANNEL", url: channel }]);
+  }
+
+  await bot.sendMessage(chatId, lines.join("\n"), {
+    parse_mode: "Markdown",
+    reply_markup: { inline_keyboard: rows }
+  });
 }
 
 async function sendMainMenu(chatId, fromId, msgFrom) {
@@ -229,13 +200,6 @@ async function sendSingleFile(chatId, f) {
 async function deliverOrLockFile(chatId, userId, id, f) {
   if (!f) return bot.sendMessage(chatId, "Sorry, this file link is invalid or the file was deleted.");
   const admin = await isAdmin(userId);
-  if (!admin) {
-    const gate = await checkChannelMembership(userId);
-    if (gate.required && !gate.joined) {
-      sessions.set(userId, { action: "pending_file", fileId: id });
-      return sendJoinGate(chatId, gate.channelUrl, id);
-    }
-  }
   if (f.locked && f.password && !admin) {
     sessions.set(userId, { action: "unlock_file", fileId: id, attempts: 0 });
     return bot.sendMessage(
@@ -247,14 +211,7 @@ async function deliverOrLockFile(chatId, userId, id, f) {
   return sendSingleFile(chatId, f);
 }
 
-async function sendFileList(chatId, userId, query = "") {
-  const admin = await isAdmin(userId);
-  if (!admin) {
-    const gate = await checkChannelMembership(userId);
-    if (gate.required && !gate.joined) {
-      return sendJoinGate(chatId, gate.channelUrl, "");
-    }
-  }
+async function sendFileList(chatId, query = "") {
   const files = await getFiles();
   const entries = Object.entries(files).filter(([, f]) =>
     !query || String(f.name || "").toLowerCase().includes(query.toLowerCase())
@@ -300,14 +257,6 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
 
     if (firstAdmin && !payload) {
       await bot.sendMessage(chatId, "Admin access is active for this Telegram account.");
-    }
-
-    if (!firstAdmin && !(await isAdmin(userId))) {
-      const gate = await checkChannelMembership(userId);
-      if (gate.required && !gate.joined) {
-        await bot.sendMessage(chatId, "Menu ready.", { reply_markup: userKeyboard });
-        return sendJoinGate(chatId, gate.channelUrl, "");
-      }
     }
 
     await sendMainMenu(chatId, userId, msg.from);
@@ -363,16 +312,10 @@ bot.on("message", async msg => {
 
   switch (text) {
     case BTN_BROWSE:
-      return sendFileList(chatId, userId);
-    case BTN_SEARCH: {
-      const admin = await isAdmin(userId);
-      if (!admin) {
-        const gate = await checkChannelMembership(userId);
-        if (gate.required && !gate.joined) return sendJoinGate(chatId, gate.channelUrl, "");
-      }
+      return sendFileList(chatId);
+    case BTN_SEARCH:
       sessions.set(userId, { action: "search" });
       return bot.sendMessage(chatId, "Send the file name or a keyword to search.");
-    }
     case BTN_UPDATES: {
       const channel = await getChannel();
       return channel
@@ -387,7 +330,7 @@ bot.on("message", async msg => {
       sessions.set(userId, { action: "set_channel" });
       return bot.sendMessage(
         chatId,
-        `Current channel: ${current || "Not set"}\n\nSend the channel username (@channel), t.me link, or send \`clear\` to remove it.\n(For private channels, also set CHANNEL_CHAT_ID in Render env.)`,
+        `Current channel: ${current || "Not set"}\n\nSend the channel username (@channel), t.me link, or send \`clear\` to remove it.`,
         { parse_mode: "Markdown" }
       );
     }
@@ -396,7 +339,7 @@ bot.on("message", async msg => {
     case BTN_ABOUT:
       return bot.sendMessage(chatId, "A simple file sharing bot. Files are shared with instant Telegram deep links.");
     case BTN_HELP:
-      return bot.sendMessage(chatId, "1) Join the channel if required.\n2) Tap Verify & Unlock.\n3) Use Get Content or open a shared file link.");
+      return bot.sendMessage(chatId, "1) Tap Get Content or open a shared file link.\n2) If locked, enter the password.\n3) Use Support for help.");
     case BTN_UPLOAD:
       if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "Admin access only.");
       sessions.set(userId, { action: "await_upload" });
@@ -508,7 +451,7 @@ bot.on("message", async msg => {
     }
     if (session.action === "search") {
       sessions.delete(userId);
-      return sendFileList(chatId, userId, text);
+      return sendFileList(chatId, text);
     }
     if (session.action === "rename") {
       await db(`files/${session.fileId}/name`, "PUT", safeName(text));
@@ -521,29 +464,15 @@ bot.on("message", async msg => {
 bot.on("callback_query", async q => {
   const chatId = q.message.chat.id, userId = q.from.id, data = q.data || "";
   try {
-    if (data.startsWith("verify:")) {
-      const target = data.slice(7);
-      const gate = await checkChannelMembership(userId);
-      if (gate.required && !gate.joined) {
-        return bot.answerCallbackQuery(q.id, { text: "Join the channel first, then verify!", show_alert: true });
-      }
-      await bot.answerCallbackQuery(q.id, { text: "Verified! Unlocked." });
-      if (target && target !== "browse") {
-        const f = await db(`files/${target}`);
-        return await deliverOrLockFile(chatId, userId, target, f);
-      }
-      await sendWelcomeCard(chatId, q.from);
-      return;
-    }
     if (data === "user_browse") {
       await bot.answerCallbackQuery(q.id);
-      return sendFileList(chatId, userId);
+      return sendFileList(chatId);
     }
     if (data === "user_how_to_use") {
       await bot.answerCallbackQuery(q.id);
       return bot.sendMessage(
         chatId,
-        "ℹ️ *How To Use*\n1) Join the required channel if prompted.\n2) Tap *Verify & Unlock*.\n3) Tap *Get Content* or open a shared file link. If locked, enter the password.",
+        "ℹ️ *How To Use*\n1) Tap *GET CONTENT* or open a shared file link.\n2) If a file is locked, send its password to unlock.\n3) Use *সাপোর্ট / LIVE SUPPORT* if you need help.",
         { parse_mode: "Markdown" }
       );
     }

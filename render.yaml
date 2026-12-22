@@ -15,8 +15,6 @@ services:
         sync: false
       - key: UPDATES_CHANNEL
         sync: false
-      - key: CHANNEL_CHAT_ID
-        sync: false
       - key: SUPPORT_URL
         sync: false
       - key: RENDER_EXTERNAL_URL
