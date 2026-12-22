@@ -1,0 +1,12 @@
+{
+  "name": "ln-general-file-share-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generic Telegram file sharing bot with button-based admin tools and Firebase Realtime Database",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "node-telegram-bot-api": "^0.66.0"
+  }
+}
