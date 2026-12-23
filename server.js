@@ -390,7 +390,7 @@ bot.on("message", async msg => {
       return bot.sendMessage(chatId, `Ln File Store — Support/Admin: ${SUPPORT_HANDLE}`);
     case BTN_HELP:
       sessions.set(userId, { action: "support_message" });
-      return bot.sendMessage(chatId, `🆘 Write what you need help with (you can also attach a screenshot). It will go straight to ${SUPPORT_HANDLE}.`);
+      return bot.sendMessage(chatId, `🆘 Write what you need help with (you can also attach a screenshot). It will go straight to Admin (${SUPPORT_HANDLE}).`);
     case BTN_UPLOAD:
       if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "Admin access only.");
       sessions.set(userId, { action: "await_upload" });
@@ -529,11 +529,16 @@ bot.on("callback_query", async q => {
     }
     if (data === "user_how_to_use") {
       await bot.answerCallbackQuery(q.id);
-      return bot.sendMessage(
-        chatId,
-        `ℹ️ *How To Use*\n1) Tap *GET CONTENT* or open a shared file link.\n2) If a file is locked, send its password to unlock.\n3) Tap *সাপোর্ট / LIVE SUPPORT* to message ${SUPPORT_HANDLE} directly.`,
-        { parse_mode: "Markdown" }
-      );
+      const howText = [
+        `✨ *Ln File Store — How To Use*`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `1️⃣ *GET CONTENT:* Tap *GET CONTENT* to see available files or open a shared deep link.`,
+        `2️⃣ *Password Lock:* Locked files are marked 🔒. Admin sets the password from *Manage Files*; if you have the password, send it when asked. Otherwise contact *${SUPPORT_HANDLE}*.`,
+        `3️⃣ *Direct Support:* Tap *সাপোর্ট / LIVE SUPPORT* and write your message (or attach a screenshot) — it goes straight to Admin.`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `📞 Support/Admin: ${SUPPORT_HANDLE}`
+      ].join("\n");
+      return bot.sendMessage(chatId, howText, { parse_mode: "Markdown" });
     }
     if (data.startsWith("get:")) {
       const id = data.slice(4);
