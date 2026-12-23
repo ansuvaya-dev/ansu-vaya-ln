@@ -40,6 +40,7 @@ function toFont(str) {
 }
 
 const app = express();
+app.use(express.json({ limit: "1mb" }));
 app.get("/", (_req, res) => res.type("html").sendFile(path.join(__dirname, "public", "index.html")));
 app.get("/health", (_req, res) => res.json({
   status: "web_service_running",
@@ -105,6 +106,83 @@ app.get("/api/users", async (req, res) => {
     res.json({ users });
   } catch (e) {
     res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/sync-account", async (req, res) => {
+  try {
+    const userId = String((req.body && req.body.userId) || "").replace(/[^0-9]/g, "");
+    const rawUser = String((req.body && req.body.username) || "").trim().replace(/^@+/, "");
+    if (!userId) return res.status(400).json({ error: "Missing Telegram ID" });
+    if (rawUser && !/^[a-zA-Z0-9_]{3,32}$/.test(rawUser)) {
+      return res.status(400).json({ error: "Invalid username format" });
+    }
+    const existing = (await db(`users/${userId}`).catch(() => null)) || {};
+    const patch = {
+      id: Number(userId),
+      username: rawUser || existing.username || "",
+      syncedAt: Date.now(),
+      lastSeenAt: Date.now()
+    };
+    await db(`users/${userId}`, "PATCH", patch);
+    const botMsg = (await db(`botMessages/${userId}`).catch(() => null)) || {};
+    const lastText = botMsg.text || existing.lastBotMsg || "";
+    const lastAt = botMsg.createdAt || existing.lastBotMsgAt || null;
+    const hasMessagedBot = Boolean(lastText || existing.hasMessagedBot || existing.firstSeenAt);
+    res.json({
+      ok: true,
+      userId: Number(userId),
+      username: patch.username,
+      hasMessagedBot,
+      lastBotMsg: lastText,
+      lastBotMsgAt: lastAt
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/sync-status", async (req, res) => {
+  try {
+    const userId = String(req.query.id || "").replace(/[^0-9]/g, "");
+    if (!userId) return res.status(400).json({ error: "Missing id" });
+    const [existing, botMsg] = await Promise.all([
+      db(`users/${userId}`).catch(() => null),
+      db(`botMessages/${userId}`).catch(() => null)
+    ]);
+    const u = existing || {};
+    const m = botMsg || {};
+    const lastText = m.text || u.lastBotMsg || "";
+    const lastAt = m.createdAt || u.lastBotMsgAt || null;
+    res.json({
+      ok: true,
+      userId: Number(userId),
+      username: u.username || "",
+      hasMessagedBot: Boolean(lastText || u.hasMessagedBot || u.firstSeenAt),
+      lastBotMsg: lastText,
+      lastBotMsgAt: lastAt
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/deliver-file", async (req, res) => {
+  try {
+    const userId = String((req.body && req.body.userId) || "").replace(/[^0-9]/g, "");
+    const fileId = String((req.body && req.body.fileId) || "").trim();
+    const pass = String((req.body && req.body.password) || "");
+    if (!userId || !fileId) return res.status(400).json({ error: "Missing userId or fileId" });
+    const f = await db(`files/${fileId}`);
+    if (!f) return res.status(404).json({ error: "File not found" });
+    if (isFileExpired(f)) return res.status(403).json({ error: "File expired" });
+    if (f.locked && String(f.password || "") !== pass) {
+      return res.status(403).json({ error: "Invalid password" });
+    }
+    await sendSingleFile(userId, f, userId, fileId);
+    res.json({ ok: true, delivered: true });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
   }
 });
 
@@ -691,6 +769,20 @@ bot.on("message", async msg => {
   if (!(await claimGlobalOnce(`msg:${chatId}:${msg.message_id}`))) return;
 
   recordUserProfile(msg.from, false).catch(e => console.error("User record error:", e.message));
+  if (msg.text && !msg.text.startsWith("/")) {
+    const cleanTxt = String(msg.text).trim().slice(0, 300);
+    db(`botMessages/${userId}`, "PUT", {
+      userId: Number(userId),
+      username: msg.from.username || "",
+      text: cleanTxt,
+      createdAt: Date.now()
+    }).catch(() => {});
+    db(`users/${userId}`, "PATCH", {
+      hasMessagedBot: true,
+      lastBotMsg: cleanTxt,
+      lastBotMsgAt: Date.now()
+    }).catch(() => {});
+  }
 
   if (msg.web_app_data && msg.web_app_data.data) {
     try {
