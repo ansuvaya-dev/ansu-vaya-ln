@@ -119,7 +119,7 @@ const adminReplyKeyboard = {
 };
 
 const cancelKeyboard = {
-  inline_keyboard: [[{ text: "🏠 HOME", callback_data: "cancel_action" }]]
+  inline_keyboard: [[{ text: "🏠 𝗛𝗼𝗺𝗲", callback_data: "cancel_action" }]]
 };
 
 function safeName(value) {
@@ -130,25 +130,23 @@ async function sendWelcomeCard(chatId, msgFrom) {
   const firstName = safeName((msgFrom && msgFrom.first_name) || "User");
   const channel = await getChannel();
   const lines = [
-    `🎬 *WELCOME, ${firstName}* 👾!`,
+    `🎬 *𝗪𝗘𝗟𝗖𝗢𝗠𝗘, ${firstName}* 👾!`,
     ``,
-    `✨ *Ln File Store* — SECURE CONTENT DELIVERY`,
+    `✨ *𝗟𝗻 𝗙𝗶𝗹𝗲 𝗦𝘁𝗼𝗿𝗲* — SECURE CONTENT DELIVERY`,
     `━━━━━━━━━━━━━━━━━━━━`,
-    `🔐 *GET CONTENT:* ENTER PASSWORD TO GET YOUR FILE`,
-    `📥 *BROWSE FILES:* VIEW AVAILABLE FILES`,
-    `🆘 *সাপোর্ট / LIVE SUPPORT:* SEND YOUR MESSAGE OR SCREENSHOT DIRECTLY TO ADMIN`,
+    `🔐 *𝗚𝗲𝘁 𝗖𝗼𝗻𝘁𝗲𝗻𝘁:* 𝗘𝗻𝘁𝗲𝗿 𝗣𝗮𝘀𝘀𝘄𝗼𝗿𝗱 𝗧𝗼 𝗚𝗲𝘁 𝗬𝗼𝘂𝗿 𝗙𝗶𝗹𝗲`,
+    `🆘 *সাপোর্ট / 𝗟𝗶𝘃𝗲 𝗦𝘂𝗽𝗽𝗼𝗿𝘁:* 𝗦𝗲𝗻𝗱 𝗬𝗼𝘂𝗿 𝗠𝗲𝘀𝘀𝗮𝗴𝗲 𝗢𝗿 𝗦𝗰𝗿𝗲𝗲𝗻𝘀𝗵𝗼𝘁 𝗗𝗶𝗿𝗲𝗰𝘁𝗹𝘆 𝗧𝗼 𝗔𝗱𝗺𝗶𝗻`,
     `━━━━━━━━━━━━━━━━━━━━`
   ];
 
   const rows = [
-    [{ text: "🔐 GET CONTENT", callback_data: "user_get_content" }],
-    [{ text: "📥 BROWSE FILES", callback_data: "user_browse" }],
-    [{ text: "🆘 সাপোর্ট / LIVE SUPPORT", callback_data: "user_support" }],
-    [{ text: "ℹ️ HOW TO USE", callback_data: "user_how_to_use" }]
+    [{ text: "🔐 𝗚𝗲𝘁 𝗖𝗼𝗻𝘁𝗲𝗻𝘁", callback_data: "user_get_content" }],
+    [{ text: "🆘 সাপোর্ট / 𝗟𝗶𝘃𝗲 𝗦𝘂𝗽𝗽𝗼𝗿𝘁", callback_data: "user_support" }],
+    [{ text: "ℹ️ 𝗛𝗼𝘄 𝗧𝗼 𝗨𝘀𝗲", callback_data: "user_how_to_use" }]
   ];
 
   if (channel) {
-    rows.splice(2, 0, [{ text: "📢 JOIN CHANNEL", url: channel }]);
+    rows.splice(1, 0, [{ text: "📢 𝗝𝗼𝗶𝗻 𝗖𝗵𝗮𝗻𝗻𝗲𝗹", url: channel }]);
   }
 
   await bot.sendMessage(chatId, lines.join("\n"), {
@@ -161,7 +159,7 @@ async function sendMainMenu(chatId, fromId, msgFrom) {
   const admin = await isAdmin(fromId);
   if (!admin) {
     // Remove reply keyboard for regular users
-    await bot.sendMessage(chatId, "Ln File Store", {
+    await bot.sendMessage(chatId, "𝗟𝗻 𝗙𝗶𝗹𝗲 𝗦𝘁𝗼𝗿𝗲", {
       reply_markup: { remove_keyboard: true }
     });
     await sendWelcomeCard(chatId, msgFrom);
@@ -169,7 +167,7 @@ async function sendMainMenu(chatId, fromId, msgFrom) {
   }
   await bot.sendMessage(
     chatId,
-    "Welcome to *Ln File Store* Admin Panel.",
+    "Welcome to *𝗟𝗻 𝗙𝗶𝗹𝗲 𝗦𝘁𝗼𝗿𝗲* 𝗔𝗱𝗺𝗶𝗻 𝗣𝗮𝗻𝗲𝗹.",
     { parse_mode: "Markdown", reply_markup: adminReplyKeyboard }
   );
 }
@@ -182,7 +180,7 @@ async function addFile(data) {
 async function getFiles() { return await getData("files"); }
 
 async function sendSingleFile(chatId, f) {
-  if (!f) return bot.sendMessage(chatId, "File not found.");
+  if (!f) return bot.sendMessage(chatId, "𝗙𝗶𝗹𝗲 𝗻𝗼𝘁 𝗳𝗼𝘂𝗻𝗱.");
   if (f.fileId) {
     return bot.sendDocument(chatId, f.fileId, { caption: `📄 ${safeName(f.name)}` });
   }
@@ -191,11 +189,11 @@ async function sendSingleFile(chatId, f) {
       reply_markup: { inline_keyboard: [[{ text: "⬇️ Download File", url: f.url }]] }
     });
   }
-  return bot.sendMessage(chatId, "No file or download URL attached.");
+  return bot.sendMessage(chatId, "𝗡𝗼 𝗳𝗶𝗹𝗲 𝗼𝗿 𝗱𝗼𝘄𝗻𝗹𝗼𝗮𝗱 𝗨𝗥𝗟 𝗮𝘁𝘁𝗮𝗰𝗵𝗲𝗱.");
 }
 
 async function deliverOrLockFile(chatId, userId, id, f) {
-  if (!f) return bot.sendMessage(chatId, "Sorry, this file link is invalid or the file was deleted.");
+  if (!f) return bot.sendMessage(chatId, "𝗦𝗼𝗿𝗿𝘆, 𝘁𝗵𝗶𝘀 𝗳𝗶𝗹𝗲 𝗹𝗶𝗻𝗸 𝗶𝘀 𝗶𝗻𝘃𝗮𝗹𝗶𝗱 𝗼𝗿 𝘁𝗵𝗲 𝗳𝗶𝗹𝗲 𝘄𝗮𝘀 𝗱𝗲𝗹𝗲𝘁𝗲𝗱.");
   const admin = await isAdmin(userId);
   if (f.locked && f.password && !admin) {
     sessions.set(userId, { action: "unlock_file", fileId: id, attempts: 0 });
@@ -213,7 +211,7 @@ async function sendFileList(chatId, query = "") {
   const entries = Object.entries(files).filter(([, f]) =>
     !query || String(f.name || "").toLowerCase().includes(query.toLowerCase())
   ).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
-  if (!entries.length) return bot.sendMessage(chatId, "No files found.");
+  if (!entries.length) return bot.sendMessage(chatId, "𝗡𝗼 𝗳𝗶𝗹𝗲𝘀 𝗳𝗼𝘂𝗻𝗱.");
   for (const [id, f] of entries.slice(0, 30)) {
     const link = makeDeepLink(id);
     const lockTag = f.locked ? " 🔒" : "";
@@ -236,7 +234,7 @@ async function forwardSupportToAdmin(msg) {
   const userId = msg.from.id;
   const username = msg.from.username ? `@${msg.from.username}` : "no username";
   const name = safeName(msg.from.first_name || "User");
-  const header = `📩 *Ln File Store Support Request*\nFrom: ${name} (${username})\nID: \`${userId}\``;
+  const header = `📩 *𝗟𝗻 𝗙𝗶𝗹𝗲 𝗦𝘁𝗼𝗿𝗲 Support Request*\nFrom: ${name} (${username})\nID: \`${userId}\``;
 
   if (!adminId) {
     return bot.sendMessage(msg.chat.id, "Support is temporarily unavailable. Please try again later.");
@@ -260,7 +258,7 @@ async function forwardSupportToAdmin(msg) {
   }).catch(() => {});
 
   sessions.delete(userId);
-  await bot.sendMessage(msg.chat.id, "✅ Your message has been sent directly to Admin.");
+  await bot.sendMessage(msg.chat.id, "✅ 𝗬𝗼𝘂𝗿 𝗺𝗲𝘀𝘀𝗮𝗴𝗲 𝗵𝗮𝘀 𝗯𝗲𝗲𝗻 𝘀𝗲𝗻𝘁 𝗱𝗶𝗿𝗲𝗰𝘁𝗹𝘆 𝘁𝗼 𝗔𝗱𝗺𝗶𝗻.");
 }
 
 bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
@@ -291,7 +289,7 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
     await sendMainMenu(chatId, userId, msg.from);
   } catch (e) {
     console.error("Start error:", e);
-    bot.sendMessage(chatId, "Setup error. Check Firebase URL and database rules.");
+    bot.sendMessage(chatId, "𝗦𝗲𝘁𝘂𝗽 𝗲𝗿𝗿𝗼𝗿. 𝗖𝗵𝗲𝗰𝗸 𝗙𝗶𝗿𝗲𝗯𝗮𝘀𝗲 𝗨𝗥𝗟 𝗮𝗻𝗱 𝗱𝗮𝘁𝗮𝗯𝗮𝘀𝗲 𝗿𝘂𝗹𝗲𝘀.");
   }
 });
 
@@ -300,7 +298,7 @@ bot.onText(/^\/admin$/, async msg => {
   if (await isAdmin(msg.from.id)) {
     return bot.sendMessage(msg.chat.id, "🛠 Admin Panel is active in your keyboard.", { reply_markup: adminReplyKeyboard });
   }
-  bot.sendMessage(msg.chat.id, "Admin access only.");
+  bot.sendMessage(msg.chat.id, "𝗔𝗱𝗺𝗶𝗻 𝗮𝗰𝗰𝗲𝘀𝘀 𝗼𝗻𝗹𝘆.");
 });
 
 bot.on("message", async msg => {
@@ -368,7 +366,7 @@ bot.on("message", async msg => {
         : bot.sendMessage(chatId, "No updates channel has been configured yet.");
     }
     case BTN_SET_CHANNEL: {
-      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "Admin access only.");
+      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "𝗔𝗱𝗺𝗶𝗻 𝗮𝗰𝗰𝗲𝘀𝘀 𝗼𝗻𝗹𝘆.");
       const current = await getChannel();
       sessions.set(userId, { action: "set_channel" });
       return bot.sendMessage(
@@ -380,7 +378,7 @@ bot.on("message", async msg => {
     case BTN_ACCOUNT:
       return bot.sendMessage(chatId, `Your Telegram ID: ${userId}`);
     case BTN_ABOUT:
-      return bot.sendMessage(chatId, "Ln File Store — Secure File Delivery");
+      return bot.sendMessage(chatId, "𝗟𝗻 𝗙𝗶𝗹𝗲 𝗦𝘁𝗼𝗿𝗲 — Secure File Delivery");
     case BTN_HELP:
       sessions.set(userId, { action: "support_message" });
       return bot.sendMessage(
@@ -389,15 +387,15 @@ bot.on("message", async msg => {
         { reply_markup: cancelKeyboard }
       );
     case BTN_UPLOAD:
-      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "Admin access only.");
+      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "𝗔𝗱𝗺𝗶𝗻 𝗮𝗰𝗰𝗲𝘀𝘀 𝗼𝗻𝗹𝘆.");
       sessions.set(userId, { action: "await_upload" });
       return bot.sendMessage(chatId, "Send the file here as a Telegram document. Then send its display name.");
     case BTN_ADD_URL:
-      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "Admin access only.");
+      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "𝗔𝗱𝗺𝗶𝗻 𝗮𝗰𝗰𝗲𝘀𝘀 𝗼𝗻𝗹𝘆.");
       sessions.set(userId, { action: "url_input" });
       return bot.sendMessage(chatId, "Send two lines:\n1) Display name\n2) Public direct file URL");
     case BTN_MANAGE: {
-      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "Admin access only.");
+      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "𝗔𝗱𝗺𝗶𝗻 𝗮𝗰𝗰𝗲𝘀𝘀 𝗼𝗻𝗹𝘆.");
       const files = await getFiles();
       const rows = Object.entries(files).slice(0, 40).map(([id, f]) => [
         { text: `${f.locked ? "🔒" : "🔓"} ${safeName(f.name)}`, callback_data: `lock:${id}` },
@@ -410,7 +408,7 @@ bot.on("message", async msg => {
       });
     }
     case BTN_STATS: {
-      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "Admin access only.");
+      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, "𝗔𝗱𝗺𝗶𝗻 𝗮𝗰𝗰𝗲𝘀𝘀 𝗼𝗻𝗹𝘆.");
       const [files, users] = await Promise.all([getFiles(), getData("users")]);
       const lockedCount = Object.values(files).filter(f => f && f.locked).length;
       return bot.sendMessage(chatId, `📊 Statistics\nFiles: ${Object.keys(files).length}\nLocked: ${lockedCount}\nUsers: ${Object.keys(users).length}`);
@@ -427,16 +425,16 @@ bot.on("message", async msg => {
         session.attempts = (session.attempts || 0) + 1;
         if (session.attempts >= 5) {
           sessions.delete(userId);
-          return bot.sendMessage(chatId, "❌ Too many wrong passwords. Tap GET CONTENT to try again.");
+          return bot.sendMessage(chatId, "❌ 𝗧𝗼𝗼 𝗺𝗮𝗻𝘆 𝘄𝗿𝗼𝗻𝗴 𝗽𝗮𝘀𝘀𝘄𝗼𝗿𝗱𝘀. 𝗧𝗮𝗽 𝗚𝗲𝘁 𝗖𝗼𝗻𝘁𝗲𝗻𝘁 𝘁𝗼 𝘁𝗿𝘆 𝗮𝗴𝗮𝗶𝗻.");
         }
         return bot.sendMessage(
           chatId,
-          `❌ Wrong password (${session.attempts}/5). Please try again or tap Cancel.`,
+          `❌ 𝗪𝗿𝗼𝗻𝗴 𝗽𝗮𝘀𝘀𝘄𝗼𝗿𝗱 (${session.attempts}/5). 𝗣𝗹𝗲𝗮𝘀𝗲 𝘁𝗿𝘆 𝗮𝗴𝗮𝗶𝗻 𝗼𝗿 𝘁𝗮𝗽 𝗛𝗼𝗺𝗲.`,
           { reply_markup: cancelKeyboard }
         );
       }
       sessions.delete(userId);
-      await bot.sendMessage(chatId, "🔓 Unlocked! Sending your file...");
+      await bot.sendMessage(chatId, "🔓 𝗨𝗻𝗹𝗼𝗰𝗸𝗲𝗱! 𝗦𝗲𝗻𝗱𝗶𝗻𝗴 𝘆𝗼𝘂𝗿 𝗳𝗶𝗹𝗲...");
       for (const [, f] of matched) {
         await sendSingleFile(chatId, f);
       }
@@ -445,7 +443,7 @@ bot.on("message", async msg => {
     if (session.action === "set_channel") {
       if (!(await isAdmin(userId))) {
         sessions.delete(userId);
-        return bot.sendMessage(chatId, "Admin access only.");
+        return bot.sendMessage(chatId, "𝗔𝗱𝗺𝗶𝗻 𝗮𝗰𝗰𝗲𝘀𝘀 𝗼𝗻𝗹𝘆.");
       }
       if (text.toLowerCase() === "clear") {
         await db("botConfig/updatesChannel", "PUT", "");
@@ -464,11 +462,11 @@ bot.on("message", async msg => {
       const f = await db(`files/${session.fileId}`);
       if (!f) {
         sessions.delete(userId);
-        return bot.sendMessage(chatId, "File not found.");
+        return bot.sendMessage(chatId, "𝗙𝗶𝗹𝗲 𝗻𝗼𝘁 𝗳𝗼𝘂𝗻𝗱.");
       }
       if (!f.locked || text === String(f.password || "")) {
         sessions.delete(userId);
-        await bot.sendMessage(chatId, "🔓 Unlocked! Sending your file...");
+        await bot.sendMessage(chatId, "🔓 𝗨𝗻𝗹𝗼𝗰𝗸𝗲𝗱! 𝗦𝗲𝗻𝗱𝗶𝗻𝗴 𝘆𝗼𝘂𝗿 𝗳𝗶𝗹𝗲...");
         return sendSingleFile(chatId, f);
       }
       session.attempts = (session.attempts || 0) + 1;
@@ -485,7 +483,7 @@ bot.on("message", async msg => {
     if (session.action === "set_lock_pass") {
       if (!(await isAdmin(userId))) {
         sessions.delete(userId);
-        return bot.sendMessage(chatId, "Admin access only.");
+        return bot.sendMessage(chatId, "𝗔𝗱𝗺𝗶𝗻 𝗮𝗰𝗰𝗲𝘀𝘀 𝗼𝗻𝗹𝘆.");
       }
       const pass = text.trim();
       if (pass.length < 2) return bot.sendMessage(chatId, "Password must be at least 2 characters.");
@@ -531,7 +529,7 @@ bot.on("message", async msg => {
     if (session.action === "rename") {
       await db(`files/${session.fileId}/name`, "PUT", safeName(text));
       sessions.delete(userId);
-      return bot.sendMessage(chatId, "File name updated.", { reply_markup: adminReplyKeyboard });
+      return bot.sendMessage(chatId, "𝗙𝗶𝗹𝗲 𝗻𝗮𝗺𝗲 𝘂𝗽𝗱𝗮𝘁𝗲𝗱.", { reply_markup: adminReplyKeyboard });
     }
   }
 });
@@ -545,12 +543,17 @@ bot.on("callback_query", async q => {
       return sendMainMenu(chatId, userId, q.from);
     }
     if (data === "user_get_content") {
-      sessions.set(userId, { action: "get_content_pass", attempts: 0 });
       await bot.answerCallbackQuery(q.id);
+      const existing = sessions.get(userId);
+      const now = Date.now();
+      if (existing && existing.action === "get_content_pass" && existing.promptedAt && (now - existing.promptedAt) < 2500) {
+        return;
+      }
+      sessions.set(userId, { action: "get_content_pass", attempts: 0, promptedAt: now });
       const promptText = [
-        "🔐🔑 *Enter Access Code*",
+        "🔐🔑 *𝗘𝗻𝘁𝗲𝗿 𝗔𝗰𝗰𝗲𝘀𝘀 𝗖𝗼𝗱𝗲*",
         "",
-        "TYPE THE PASSWORD TO ACCESS YOUR CONTENT:"
+        "*𝗧𝘆𝗽𝗲 𝗧𝗵𝗲 𝗣𝗮𝘀𝘀𝘄𝗼𝗿𝗱 𝗧𝗼 𝗔𝗰𝗰𝗲𝘀𝘀 𝗬𝗼𝘂𝗿 𝗖𝗼𝗻𝘁𝗲𝗻𝘁:*"
       ].join("\n");
       return bot.sendMessage(
         chatId,
@@ -558,12 +561,15 @@ bot.on("callback_query", async q => {
         {
           parse_mode: "Markdown",
           reply_markup: {
-            inline_keyboard: [[{ text: "🏠 HOME", callback_data: "cancel_action" }]]
+            inline_keyboard: [[{ text: "🏠 𝗛𝗼𝗺𝗲", callback_data: "cancel_action" }]]
           }
         }
       );
     }
     if (data === "user_browse") {
+      if (!(await isAdmin(userId))) {
+        return bot.answerCallbackQuery(q.id, { text: "Password required." });
+      }
       await bot.answerCallbackQuery(q.id);
       return sendFileList(chatId);
     }
@@ -579,11 +585,10 @@ bot.on("callback_query", async q => {
     if (data === "user_how_to_use") {
       await bot.answerCallbackQuery(q.id);
       const howText = [
-        `✨ *Ln File Store — How To Use*`,
+        `✨ *𝗟𝗻 𝗙𝗶𝗹𝗲 𝗦𝘁𝗼𝗿𝗲 — How To Use*`,
         `━━━━━━━━━━━━━━━━━━━━`,
-        `1️⃣ *GET CONTENT:* Tap *GET CONTENT* and enter your password to receive your file immediately.`,
-        `2️⃣ *BROWSE FILES:* Tap *BROWSE FILES* to view available files.`,
-        `3️⃣ *Direct Support:* Tap *সাপোর্ট / LIVE SUPPORT* and write your message (or attach a screenshot) — it goes straight to Admin.`,
+        `1️⃣ *𝗚𝗲𝘁 𝗖𝗼𝗻𝘁𝗲𝗻𝘁:* 𝗧𝗮𝗽 𝗚𝗲𝘁 𝗖𝗼𝗻𝘁𝗲𝗻𝘁 𝗮𝗻𝗱 𝗲𝗻𝘁𝗲𝗿 𝘆𝗼𝘂𝗿 𝗽𝗮𝘀𝘀𝘄𝗼𝗿𝗱 𝘁𝗼 𝗿𝗲𝗰𝗲𝗶𝘃𝗲 𝘆𝗼𝘂𝗿 𝗳𝗶𝗹𝗲 𝗶𝗺𝗺𝗲𝗱𝗶𝗮𝘁𝗲𝗹𝘆.`,
+        `2️⃣ *𝗗𝗶𝗿𝗲𝗰𝘁 𝗦𝘂𝗽𝗽𝗼𝗿𝘁:* 𝗧𝗮𝗽 সাপোর্ট / 𝗟𝗶𝘃𝗲 𝗦𝘂𝗽𝗽𝗼𝗿𝘁 𝗮𝗻𝗱 𝘄𝗿𝗶𝘁𝗲 𝘆𝗼𝘂𝗿 𝗺𝗲𝘀𝘀𝗮𝗴𝗲 (𝗼𝗿 𝗮𝘁𝘁𝗮𝗰𝗵 𝗮 𝘀𝗰𝗿𝗲𝗲𝗻𝘀𝗵𝗼𝘁) — 𝗶𝘁 𝗴𝗼𝗲𝘀 𝘀𝘁𝗿𝗮𝗶𝗴𝗵𝘁 𝘁𝗼 𝗔𝗱𝗺𝗶𝗻.`,
         `━━━━━━━━━━━━━━━━━━━━`
       ].join("\n");
       return bot.sendMessage(chatId, howText, { parse_mode: "Markdown" });
@@ -598,7 +603,7 @@ bot.on("callback_query", async q => {
     if (data.startsWith("lock:")) {
       const id = data.slice(5);
       const f = (await getFiles())[id];
-      if (!f) return bot.sendMessage(chatId, "File not found.");
+      if (!f) return bot.sendMessage(chatId, "𝗙𝗶𝗹𝗲 𝗻𝗼𝘁 𝗳𝗼𝘂𝗻𝗱.");
       if (f.locked) {
         await db(`files/${id}`, "PATCH", { locked: false, password: "" });
         return bot.sendMessage(chatId, `🔓 Unlocked *${safeName(f.name)}*. Anyone can access it without a password.`, { parse_mode: "Markdown" });
@@ -609,7 +614,7 @@ bot.on("callback_query", async q => {
     if (data.startsWith("link:")) {
       const id = data.slice(5);
       const f = (await getFiles())[id];
-      if (!f) return bot.sendMessage(chatId, "File not found.");
+      if (!f) return bot.sendMessage(chatId, "𝗙𝗶𝗹𝗲 𝗻𝗼𝘁 𝗳𝗼𝘂𝗻𝗱.");
       const link = makeDeepLink(id);
       const lockStatus = f.locked ? `🔒 Locked (Pass: ${f.password || ""})` : "🔓 Unlocked";
       return bot.sendMessage(chatId, link ? `📄 ${safeName(f.name)}\n${lockStatus}\n🔗 ${link}` : "Bot username not ready yet. Set BOT_USERNAME env variable.");
@@ -620,11 +625,11 @@ bot.on("callback_query", async q => {
     }
     if (data.startsWith("delete:")) {
       await db(`files/${data.slice(7)}`, "DELETE");
-      return bot.sendMessage(chatId, "File deleted.");
+      return bot.sendMessage(chatId, "𝗙𝗶𝗹𝗲 𝗱𝗲𝗹𝗲𝘁𝗲𝗱.");
     }
   } catch (e) {
     console.error("Callback error:", e);
-    await bot.sendMessage(chatId, "Action failed. Please check bot logs and Firebase configuration.");
+    await bot.sendMessage(chatId, "𝗔𝗰𝘁𝗶𝗼𝗻 𝗳𝗮𝗶𝗹𝗲𝗱. 𝗣𝗹𝗲𝗮𝘀𝗲 𝗰𝗵𝗲𝗰𝗸 𝗯𝗼𝘁 𝗹𝗼𝗴𝘀 𝗮𝗻𝗱 𝗙𝗶𝗿𝗲𝗯𝗮𝘀𝗲 𝗰𝗼𝗻𝗳𝗶𝗴𝘂𝗿𝗮𝘁𝗶𝗼𝗻.");
   } finally {
     bot.answerCallbackQuery(q.id).catch(() => {});
   }
