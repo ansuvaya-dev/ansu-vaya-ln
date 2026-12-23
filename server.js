@@ -48,13 +48,21 @@ if (KEEP_ALIVE_URL) {
   }, 10 * 60 * 1000);
 }
 
-const bot = new TelegramBot(TOKEN, { polling: true });
+const bot = new TelegramBot(TOKEN, {
+  polling: {
+    interval: 300,
+    autoStart: true,
+    params: { timeout: 10 }
+  }
+});
+bot.deleteWebHook({ drop_pending_updates: false }).catch(() => {});
 const sessions = new Map();
 const recentUpdates = new Map();
+const inFlight = new Set();
 
-function isDuplicate(key, ttlMs = 15000) {
+function isDuplicate(key, ttlMs = 60000) {
   const now = Date.now();
-  if (recentUpdates.size > 500) {
+  if (recentUpdates.size > 1000) {
     for (const [k, ts] of recentUpdates.entries()) {
       if (now - ts > ttlMs) recentUpdates.delete(k);
     }
@@ -63,6 +71,16 @@ function isDuplicate(key, ttlMs = 15000) {
   if (prev && (now - prev) < ttlMs) return true;
   recentUpdates.set(key, now);
   return false;
+}
+
+async function runExclusive(key, fn) {
+  if (inFlight.has(key) || isDuplicate(key)) return;
+  inFlight.add(key);
+  try {
+    return await fn();
+  } finally {
+    inFlight.delete(key);
+  }
 }
 
 bot.getMe()
@@ -331,32 +349,34 @@ async function forwardSupportToAdmin(msg) {
 }
 
 bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
-  if (isDuplicate(`start:${msg.chat.id}:${msg.message_id}`)) return;
-  const chatId = msg.chat.id;
-  const userId = msg.from.id;
-  const payload = (match && match[1] ? match[1].trim() : "");
-  sessions.delete(userId);
+  const key = `start:${msg.chat.id}:${msg.message_id}`;
+  await runExclusive(key, async () => {
+    const chatId = msg.chat.id;
+    const userId = msg.from.id;
+    const payload = (match && match[1] ? match[1].trim() : "");
+    sessions.delete(userId);
 
-  try {
-    const firstAdmin = await claimFirstAdmin(userId);
+    try {
+      const firstAdmin = await claimFirstAdmin(userId);
 
-    db(`users/${userId}`, "PUT", {
-      id: userId,
-      username: msg.from.username || "",
-      firstName: msg.from.first_name || ""
-    }).catch(() => {});
+      db(`users/${userId}`, "PUT", {
+        id: userId,
+        username: msg.from.username || "",
+        firstName: msg.from.first_name || ""
+      }).catch(() => {});
 
-    if (payload.startsWith("file_")) {
-      const fileId = payload.slice(5);
-      const fileData = await db(`files/${fileId}`);
-      return await deliverOrLockFile(chatId, userId, fileId, fileData);
+      if (payload.startsWith("file_")) {
+        const fileId = payload.slice(5);
+        const fileData = await db(`files/${fileId}`);
+        return await deliverOrLockFile(chatId, userId, fileId, fileData);
+      }
+
+      await sendMainMenu(chatId, userId, msg.from, firstAdmin && !payload);
+    } catch (e) {
+      console.error("Start error:", e);
+      bot.sendMessage(chatId, toFont("Setup error. Check Firebase URL and database rules."));
     }
-
-    await sendMainMenu(chatId, userId, msg.from, firstAdmin && !payload);
-  } catch (e) {
-    console.error("Start error:", e);
-    bot.sendMessage(chatId, toFont("Setup error. Check Firebase URL and database rules."));
-  }
+  });
 });
 
 bot.onText(/^\/admin$/, async msg => {
