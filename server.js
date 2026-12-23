@@ -326,7 +326,9 @@ async function deliverOrLockFile(chatId, userId, id, f) {
   if (!admin && isFileExpired(f)) {
     return bot.sendMessage(chatId, `⛔ ${toFont("This file has expired.")}`);
   }
-  if (f.locked && f.password && !admin) {
+  const hasPassword = Boolean(f.password && String(f.password).trim() !== "");
+  // Always require password for deep-link / file delivery when locked or password-set (even for admins, so testing matches users)
+  if (f.locked || hasPassword) {
     sessions.set(userId, { action: "unlock_file", fileId: id, attempts: 0 });
     return bot.sendMessage(
       chatId,
@@ -730,12 +732,12 @@ bot.on("message", async msg => {
         sessions.delete(userId);
         return bot.sendMessage(chatId, toFont("File not found."));
       }
-      const admin = await isAdmin(userId);
-      if (!admin && isFileExpired(f)) {
+      if (isFileExpired(f)) {
         sessions.delete(userId);
         return bot.sendMessage(chatId, `⛔ ${toFont("This file has expired.")}`);
       }
-      if (!f.locked || text === String(f.password || "")) {
+      const hasPassword = Boolean(f.password && String(f.password).trim() !== "");
+      if ((!f.locked && !hasPassword) || (hasPassword && text === String(f.password || ""))) {
         sessions.delete(userId);
         await bot.sendMessage(chatId, `🔓 ${toFont("Unlocked! Sending your file...")}`);
         return sendSingleFile(chatId, f);
