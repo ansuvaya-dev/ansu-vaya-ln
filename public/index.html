@@ -771,6 +771,19 @@
 
       function parseInitDataUser() {
         try {
+          const q = new URLSearchParams(window.location.search || "");
+          const qId = q.get("uid") || q.get("id");
+          if (qId && /^\d+$/.test(qId)) {
+            return {
+              id: Number(qId),
+              first_name: q.get("first_name") || "",
+              last_name: q.get("last_name") || "",
+              username: q.get("username") || "",
+              photo_url: q.get("photo_url") || ""
+            };
+          }
+        } catch (_) {}
+        try {
           const raw = (tg && tg.initData) || "";
           if (raw) {
             const params = new URLSearchParams(raw);
@@ -797,15 +810,20 @@
       }
 
       const resolvedUser = tgUser || parseInitDataUser();
-      const effectiveUser = resolvedUser || null;
-      const isAuthorized = Boolean(effectiveUser && effectiveUser.id);
+      const savedUid = (() => {
+        try { return localStorage.getItem("ln_last_tg_uid") || ""; } catch (_) { return ""; }
+      })();
+      const effectiveUser = resolvedUser || (savedUid ? { id: Number(savedUid), _cached: true } : null);
 
-      if (!isAuthorized) {
+      if (!effectiveUser || !effectiveUser.id) {
         guardScreen.classList.add("show");
         return;
       }
 
       const activeUser = effectiveUser;
+      if (!activeUser._cached) {
+        try { localStorage.setItem("ln_last_tg_uid", String(activeUser.id)); } catch (_) {}
+      }
       appShell.classList.add("show");
       bottomNavWrap.style.display = "flex";
       document.getElementById("userPill").textContent = "ID: " + activeUser.id;
@@ -1207,13 +1225,29 @@
         let handle = activeUser.username ? ("@" + activeUser.username) : "";
         let photoUrl = activeUser.photo_url || "";
 
+        document.getElementById("profileName").textContent = fullName || "Telegram User";
+        document.getElementById("profileHandle").textContent = handle || (activeUser.id ? "ID " + activeUser.id : "@username");
+        document.getElementById("profileIdBadge").textContent = "ID: " + activeUser.id;
+        if (photoUrl) setAvatarPhoto(photoUrl, fullName);
+
         try {
-          const [uRes, cfgRes] = await Promise.all([
-            fetch(DB_ENDPOINT + "/users/" + activeUser.id + ".json", { cache: "no-store" }),
-            fetch(DB_ENDPOINT + "/botConfig.json", { cache: "no-store" })
-          ]);
-          const uData = uRes.ok ? ((await uRes.json()) || {}) : {};
-          const cfgData = cfgRes.ok ? ((await cfgRes.json()) || {}) : {};
+          let uData = {};
+          let isOwnerUser = false;
+
+          const apiRes = await fetch("/api/user-profile?id=" + encodeURIComponent(activeUser.id), { cache: "no-store" });
+          if (apiRes.ok) {
+            const apiJson = await apiRes.json();
+            uData = (apiJson && apiJson.user) || {};
+            isOwnerUser = Boolean(apiJson && apiJson.isOwner);
+          } else {
+            const [uRes, cfgRes] = await Promise.all([
+              fetch(DB_ENDPOINT + "/users/" + activeUser.id + ".json", { cache: "no-store" }),
+              fetch(DB_ENDPOINT + "/botConfig.json", { cache: "no-store" })
+            ]);
+            uData = uRes.ok ? ((await uRes.json()) || {}) : {};
+            const cfgData = cfgRes.ok ? ((await cfgRes.json()) || {}) : {};
+            isOwnerUser = Boolean(cfgData.adminId && String(cfgData.adminId) === String(activeUser.id));
+          }
 
           const dbName = [uData.firstName, uData.lastName].filter(Boolean).join(" ").trim();
           if (!fullName && dbName) fullName = dbName;
@@ -1241,24 +1275,7 @@
             document.getElementById("profileSinceBadge").textContent = "Since " + month + " " + d.getFullYear();
           }
 
-          // Save basic Telegram identity into Firebase if missing
-          if (!uData.firstName && activeUser.first_name) {
-            fetch(DB_ENDPOINT + "/users/" + activeUser.id + ".json", {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                id: activeUser.id,
-                firstName: activeUser.first_name || "",
-                lastName: activeUser.last_name || "",
-                username: activeUser.username || "",
-                photoUrl: photoUrl || uData.photoUrl || "",
-                lastSeenAt: Date.now()
-              })
-            }).catch(() => {});
-          }
-
-          // Owner view: show all users with photo, name, ID, and files received
-          if (cfgData.adminId && String(cfgData.adminId) === String(activeUser.id)) {
+          if (isOwnerUser) {
             const box = document.getElementById("ownerClaimsBox");
             box.style.display = "block";
             await loadOwnerUsers();
