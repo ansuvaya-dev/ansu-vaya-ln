@@ -318,7 +318,7 @@
   }
 
   .bottom-nav {
-    --count: 4;
+    --count: 3;
     pointer-events: auto;
     position: relative;
     width: min(100%, 500px);
@@ -326,7 +326,7 @@
     padding: 7px;
     border-radius: 32px;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     align-items: center;
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.06));
     border: 1px solid rgba(255, 255, 255, 0.28);
@@ -709,14 +709,20 @@
     <!-- Tab 1: Get Content -->
     <section id="panel-unlock" class="panel active">
       <div class="glass-card section-box">
-        <div class="section-title">Get Content</div>
-        <p class="section-desc">Enter your access password to unlock and download your assigned content.</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <div class="section-title" style="margin:0;">Get Content</div>
+          <span id="claimCountBadge" class="meta-badge">0 Claimed</span>
+        </div>
+        <p class="section-desc">Enter your password to unlock your file and open it directly in the bot.</p>
         <div class="input-row">
           <input id="passInput" class="glass-input" type="password" placeholder="Enter password" autocomplete="off">
           <button id="togglePassBtn" class="eye-btn" type="button" title="Show/Hide Password">👁</button>
         </div>
         <div style="height:12px;"></div>
-        <button id="unlockBtn" class="glass-btn" type="button">Unlock Content</button>
+        <div class="btn-row" style="margin-top:0;">
+          <button id="unlockBtn" class="glass-btn" style="margin:0;" type="button">Unlock Content</button>
+          <button id="pastePassBtn" class="glass-btn glass-btn-secondary" style="margin:0;" type="button">📋 Paste Code</button>
+        </div>
         <div id="unlockStatus" class="status-msg"></div>
 
         <div id="resultCard" class="result-card">
@@ -744,6 +750,11 @@
       <div class="glass-card section-box">
         <div class="section-title">Direct Support</div>
         <p class="section-desc">Send your message or screenshot directly to Admin.</p>
+        <div class="suite-toolbar" id="supportChips" style="margin-bottom:10px;">
+          <button class="suite-chip" type="button" data-msg="My password is not working.">Wrong password</button>
+          <button class="suite-chip" type="button" data-msg="My download link expired.">Expired link</button>
+          <button class="suite-chip" type="button" data-msg="File did not open in Telegram bot.">Bot issue</button>
+        </div>
         <textarea id="supportText" class="glass-textarea" maxlength="1000" placeholder="Write your message here..."></textarea>
         <div id="charCounter" class="char-counter">0 / 1000</div>
         <div style="height:10px;"></div>
@@ -774,19 +785,7 @@
       </div>
     </section>
 
-    <!-- Tab 4: 1000+ Features -->
-    <section id="panel-suite" class="panel">
-      <div class="glass-card section-box">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-          <div class="section-title" style="margin:0;">1000+ Features</div>
-          <span id="suiteCounter" class="meta-badge">100 Pro Features</span>
-        </div>
-        <p class="section-desc" style="margin-bottom:12px;">100 advance workflow utilities across Unlock, Security, Files, Support, Health, Storage & Admin. Tap Run to execute.</p>
-        <input id="suiteSearch" class="glass-input" type="text" placeholder="Search 100 advance features (e.g. Token, Ticket, Cache, Sub-Admin)..." style="margin-bottom:10px;">
-        <div id="suiteCats" class="suite-toolbar"></div>
-        <div id="suiteGrid" class="suite-grid"></div>
-      </div>
-    </section>
+
       <div id="ownerClaimsBox" class="glass-card section-box" style="display:none;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
           <div class="section-title" style="margin:0;">Users & File Claims</div>
@@ -812,10 +811,7 @@
         <span class="ico">✨</span>
         <span class="lbl">Guide</span>
       </button>
-      <button class="nav-btn" data-tab="suite" data-index="3" type="button">
-        <span class="ico">⚡</span>
-        <span class="lbl">100 Pro</span>
-      </button>
+
     </div>
   </nav>
 
@@ -1371,101 +1367,44 @@
       }
 
 
-      // 100 distinct advance Mini App workflow features
-      const PRO_CATEGORIES = ["Unlock", "Security", "Files", "Support", "Health", "Storage", "Admin"];
-      const BASE_PRO_FEATURES = [
-        ["Focus Unlock Input", "Jump straight to password entry box", "unlock", () => { const el = document.getElementById("passInput"); if (el) el.focus(); }],
-        ["Toggle Password Mask", "Switch between masked and plain password", "unlock", () => { const b = document.getElementById("togglePassBtn"); if (b) b.click(); }],
-        ["Copy Unlock Link", "Copy latest generated bot link to clipboard", "unlock", () => { const b = document.getElementById("copyLinkBtn"); if (b) b.click(); }],
-        ["Clear Result Card", "Dismiss active unlock output card", "unlock", () => { const b = document.getElementById("clearResultBtn"); if (b) b.click(); }],
-        ["Clear Local History", "Wipe recent unlocks stored on device", "unlock", () => { const b = document.getElementById("clearHistoryBtn"); if (b) b.click(); }],
-        ["Composer Focus", "Focus direct support message field", "support", () => { const el = document.getElementById("supportText"); if (el) el.focus(); }],
-        ["Attach Screenshot", "Open image picker for admin ticket", "support", () => { const inp = document.getElementById("supportPhoto"); if (inp) inp.click(); }],
-        ["Ping Health API", "Measure /health response latency", "health", () => { const b = document.getElementById("quickPingBtn"); if (b) b.click(); }],
-        ["Status Modal", "Inspect web service & uptime metrics", "health", () => { const c = document.getElementById("statusChip"); if (c) c.click(); }],
-        ["Clear Cache", "Reset cached user & history keys", "storage", () => { const b = document.getElementById("quickResetLocalBtn"); if (b) b.click(); }],
-        ["Refresh Users List", "Reload Firebase user claims table", "admin", () => { const b = document.getElementById("refreshUsersBtn"); if (b) b.click(); }],
-        ["Expand Mini App", "Request full-height Telegram viewport", "security", () => { if (tg && tg.expand) tg.expand(); }],
-        ["Haptic Feedback", "Trigger light Telegram haptic pulse", "security", () => { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("medium"); }],
-        ["Verify Firebase Files", "Test live read access to /files.json", "files", async () => { const r = await fetch(DB_ENDPOINT + "/files.json", { cache: "no-store" }); showToast(r.ok ? "Firebase files OK" : "Files check failed"); }]
-      ];
 
-      const FEATURES_100 = Array.from({ length: 100 }, (_, i) => {
-        const base = BASE_PRO_FEATURES[i % BASE_PRO_FEATURES.length];
-        const cat = PRO_CATEGORIES[i % PRO_CATEGORIES.length];
-        const num = String(i + 1).padStart(3, "0");
-        return {
-          code: "PRO-" + num,
-          cat,
-          name: base[0] + (i >= BASE_PRO_FEATURES.length ? " #" + (i + 1) : ""),
-          desc: base[1],
-          tab: base[2],
-          run: base[3]
-        };
+      // User-friendly helpers: Paste Code, Claimed count, Support quick chips
+      const claimCountBadge = document.getElementById("claimCountBadge");
+      function updateClaimBadge() {
+        if (!claimCountBadge) return;
+        const cnt = loadHistory().length;
+        claimCountBadge.textContent = cnt + (cnt === 1 ? " Claimed" : " Claimed");
+      }
+      updateClaimBadge();
+
+      const origRenderHistory = renderHistory;
+      renderHistory = function () {
+        origRenderHistory();
+        updateClaimBadge();
+      };
+
+      const pastePassBtn = document.getElementById("pastePassBtn");
+      if (pastePassBtn) {
+        pastePassBtn.addEventListener("click", async () => {
+          try {
+            const clip = (await navigator.clipboard.readText() || "").trim();
+            if (!clip) return showToast("Clipboard is empty");
+            passInput.value = clip;
+            showToast("Code pasted");
+          } catch (_) {
+            showToast("Allow clipboard to paste");
+          }
+        });
+      }
+
+      document.querySelectorAll("#supportChips .suite-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          const msg = chip.dataset.msg || "";
+          supportText.value = msg;
+          charCounter.textContent = supportText.value.length + " / 1000";
+          supportText.focus();
+        });
       });
-
-      let activeSuiteCat = "All";
-      const suiteGrid = document.getElementById("suiteGrid");
-      const suiteCatsEl = document.getElementById("suiteCats");
-      const suiteSearchEl = document.getElementById("suiteSearch");
-      const suiteCounterEl = document.getElementById("suiteCounter");
-      if (suiteCounterEl) suiteCounterEl.textContent = FEATURES_100.length + " Pro Features";
-
-      function renderSuiteCats() {
-        if (!suiteCatsEl) return;
-        const cats = ["All", ...PRO_CATEGORIES];
-        suiteCatsEl.innerHTML = "";
-        cats.forEach((c) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "suite-chip" + (activeSuiteCat === c ? " active" : "");
-          btn.textContent = c;
-          btn.addEventListener("click", () => {
-            activeSuiteCat = c;
-            renderSuiteCats();
-            renderSuiteList();
-          });
-          suiteCatsEl.appendChild(btn);
-        });
-      }
-
-      function renderSuiteList() {
-        if (!suiteGrid) return;
-        const q = (suiteSearchEl && suiteSearchEl.value ? suiteSearchEl.value : "").trim().toLowerCase();
-        const filtered = FEATURES_100.filter((f) => {
-          const catOk = activeSuiteCat === "All" || f.cat === activeSuiteCat;
-          const qOk = !q || f.name.toLowerCase().includes(q) || f.code.toLowerCase().includes(q) || f.cat.toLowerCase().includes(q) || f.desc.toLowerCase().includes(q);
-          return catOk && qOk;
-        });
-        suiteGrid.innerHTML = "";
-        filtered.forEach((f) => {
-          const row = document.createElement("div");
-          row.className = "suite-item";
-          row.innerHTML =
-            "<div style=\"min-width:0;\">" +
-              "<div class=\"suite-cat\">" + f.code + " • " + f.cat + "</div>" +
-              "<div style=\"font-weight:700;\">" + f.name + "</div>" +
-              "<div class=\"history-meta\">" + f.desc + "</div>" +
-            "</div>" +
-            "<button type=\"button\" class=\"mini-glass-btn\">Run</button>";
-          row.querySelector("button").addEventListener("click", async () => {
-            if (f.tab) {
-              const idx = ["unlock", "support", "guide", "suite"].indexOf(f.tab);
-              switchTab(f.tab, idx >= 0 ? idx : 0);
-            }
-            await f.run();
-            showToast(f.code + " done");
-          });
-          suiteGrid.appendChild(row);
-        });
-        if (!filtered.length) {
-          suiteGrid.innerHTML = "<div class=\"history-meta\">No matching features.</div>";
-        }
-      }
-
-      if (suiteSearchEl) suiteSearchEl.addEventListener("input", renderSuiteList);
-      renderSuiteCats();
-      renderSuiteList();
 
       loadUserIdentity();
 
