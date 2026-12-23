@@ -54,16 +54,39 @@ app.get("/api/user-profile", async (req, res) => {
       db(`users/${id}`).catch(() => null),
       getData("botConfig").catch(() => ({}))
     ]);
+    let tgChat = null;
+    if (!uData || (!uData.firstName && !uData.username)) {
+      try {
+        tgChat = await bot.getChat(Number(id));
+      } catch (_) {}
+    }
+    const firstName = (uData && uData.firstName) || (tgChat && tgChat.first_name) || "";
+    const lastName = (uData && uData.lastName) || (tgChat && tgChat.last_name) || "";
+    const username = (uData && uData.username) || (tgChat && tgChat.username) || "";
     let photoUrl = (uData && uData.photoUrl) || "";
     if (!photoUrl) {
       photoUrl = await fetchUserPhotoDataUrl(id);
-      if (photoUrl) {
-        db(`users/${id}`, "PATCH", { photoUrl }).catch(() => {});
-      }
+    }
+    const mergedUser = Object.assign({}, uData || {}, {
+      id: Number(id),
+      firstName,
+      lastName,
+      username,
+      photoUrl
+    });
+    if (firstName || username || photoUrl) {
+      db(`users/${id}`, "PATCH", {
+        id: Number(id),
+        firstName,
+        lastName,
+        username,
+        photoUrl,
+        lastSeenAt: Date.now()
+      }).catch(() => {});
     }
     const adminId = String((cfgData && cfgData.adminId) || "").trim();
     res.json({
-      user: Object.assign({}, uData || {}, { id: Number(id), photoUrl }),
+      user: mergedUser,
       isOwner: Boolean(adminId && adminId === id)
     });
   } catch (e) {
