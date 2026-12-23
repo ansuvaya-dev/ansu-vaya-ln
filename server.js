@@ -186,6 +186,100 @@ app.post("/api/deliver-file", async (req, res) => {
   }
 });
 
+app.post("/api/check-username", async (req, res) => {
+  try {
+    const rawUser = String((req.body && req.body.username) || "").trim().replace(/^@+/, "");
+    if (!/^[a-zA-Z0-9_]{3,32}$/.test(rawUser)) {
+      return res.status(400).json({ ok: false, error: "Invalid username format" });
+    }
+    const lower = rawUser.toLowerCase();
+    const [users, botMsgs] = await Promise.all([
+      getData("users").catch(() => ({})),
+      getData("botMessages").catch(() => ({}))
+    ]);
+    let matchedUser = null;
+    for (const u of Object.values(users || {})) {
+      if (u && String(u.username || "").toLowerCase() === lower) {
+        matchedUser = u;
+        break;
+      }
+    }
+    let matchedMsg = null;
+    if (matchedUser && matchedUser.id && botMsgs && botMsgs[String(matchedUser.id)]) {
+      matchedMsg = botMsgs[String(matchedUser.id)];
+    } else {
+      for (const m of Object.values(botMsgs || {})) {
+        if (m && String(m.username || "").toLowerCase() === lower) {
+          matchedMsg = m;
+          break;
+        }
+      }
+    }
+    const uid = (matchedUser && matchedUser.id) || (matchedMsg && matchedMsg.userId) || null;
+    const lastText = (matchedMsg && matchedMsg.text) || (matchedUser && matchedUser.lastBotMsg) || "";
+    const lastAt = (matchedMsg && matchedMsg.createdAt) || (matchedUser && matchedUser.lastBotMsgAt) || null;
+    const hasMessagedBot = Boolean(lastText || (matchedUser && (matchedUser.hasMessagedBot || matchedUser.firstSeenAt)));
+    res.json({
+      ok: true,
+      username: rawUser,
+      userId: uid,
+      hasMessagedBot,
+      lastBotMsg: lastText,
+      lastBotMsgAt: lastAt
+    });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post("/api/deliver-by-username", async (req, res) => {
+  try {
+    const rawUser = String((req.body && req.body.username) || "").trim().replace(/^@+/, "");
+    const pass = String((req.body && req.body.password) || "").trim();
+    if (!rawUser || !pass) {
+      return res.status(400).json({ ok: false, error: "Username and password required" });
+    }
+    const lower = rawUser.toLowerCase();
+    const [users, botMsgs, files] = await Promise.all([
+      getData("users").catch(() => ({})),
+      getData("botMessages").catch(() => ({})),
+      getFiles().catch(() => ({}))
+    ]);
+    let targetUserId = null;
+    for (const u of Object.values(users || {})) {
+      if (u && String(u.username || "").toLowerCase() === lower && u.id) {
+        targetUserId = String(u.id);
+        break;
+      }
+    }
+    if (!targetUserId) {
+      for (const m of Object.values(botMsgs || {})) {
+        if (m && String(m.username || "").toLowerCase() === lower && m.userId) {
+          targetUserId = String(m.userId);
+          break;
+        }
+      }
+    }
+    if (!targetUserId) {
+      return res.status(404).json({ ok: false, error: "Username has not messaged the bot yet" });
+    }
+    const matched = Object.entries(files || {}).find(([, f]) =>
+      f && f.locked && String(f.password || "") === pass
+    );
+    if (!matched) {
+      return res.status(404).json({ ok: false, error: "Invalid password" });
+    }
+    const [fileId, f] = matched;
+    if (isFileExpired(f)) {
+      return res.status(403).json({ ok: false, error: "File expired" });
+    }
+    await sendSingleFile(targetUserId, f, targetUserId, fileId);
+    res.json({ ok: true, delivered: true, userId: Number(targetUserId), fileName: f.name || fileId });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 app.listen(PORT, () => console.log(`Web status page listening on ${PORT}`));
 
 if (KEEP_ALIVE_URL) {
