@@ -282,11 +282,12 @@ const BTN_SET_CHANNEL = `📢 ${toFont("Set Channel")}`;
 const BTN_ADD_SUBADMIN = `➕ ${toFont("Add Sub-Admin")}`;
 const BTN_DEL_SUBADMIN = `➖ ${toFont("Del Sub-Admin")}`;
 const BTN_REPLY = `✉️ ${toFont("Reply User")}`;
+const BTN_TICKETS = `📩 ${toFont("Support Inbox")}`;
 
 const MENU_BUTTONS = new Set([
   BTN_BROWSE, BTN_SEARCH, BTN_UPDATES, BTN_ACCOUNT, BTN_ABOUT, BTN_HELP,
   BTN_UPLOAD, BTN_ADD_URL, BTN_MANAGE, BTN_STATS, BTN_SET_CHANNEL,
-  BTN_ADD_SUBADMIN, BTN_DEL_SUBADMIN, BTN_REPLY
+  BTN_ADD_SUBADMIN, BTN_DEL_SUBADMIN, BTN_REPLY, BTN_TICKETS
 ]);
 
 const adminReplyKeyboard = {
@@ -295,7 +296,8 @@ const adminReplyKeyboard = {
     [{ text: BTN_UPLOAD }, { text: BTN_ADD_URL }],
     [{ text: BTN_MANAGE }, { text: BTN_STATS }],
     [{ text: BTN_ADD_SUBADMIN }, { text: BTN_DEL_SUBADMIN }],
-    [{ text: BTN_SET_CHANNEL }, { text: BTN_REPLY }],
+    [{ text: BTN_SET_CHANNEL }, { text: BTN_TICKETS }],
+    [{ text: BTN_REPLY }],
     [{ text: BTN_UPDATES }, { text: BTN_ACCOUNT }],
     [{ text: BTN_ABOUT }, { text: BTN_HELP }]
   ],
@@ -789,6 +791,31 @@ bot.on("message", async msg => {
       return bot.sendMessage(chatId, `${toFont("Your Telegram ID")}: ${userId}`);
     case BTN_ABOUT:
       return bot.sendMessage(chatId, `${toFont("Ln File Store")} — ${toFont("Secure File Delivery")}`);
+    case BTN_TICKETS: {
+      if (!(await isOwner(userId))) return bot.sendMessage(chatId, toFont("Owner access only."));
+      const tickets = await getData("supportTickets");
+      const items = Object.entries(tickets || {})
+        .map(([k, v]) => ({ key: k, ...(v || {}) }))
+        .filter(t => t && (t.userId || t.text || t.hasPhoto))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+        .slice(0, 10);
+      if (!items.length) {
+        return bot.sendMessage(chatId, toFont("No support tickets found."), { reply_markup: adminReplyKeyboard });
+      }
+      const lines = items.map((t, i) => {
+        const who = `${safeName(t.name || "User")} (${t.username || "no username"})`;
+        const msg = safeName((t.text || (t.hasPhoto ? "[Photo]" : "")).slice(0, 90));
+        return `${i + 1}. ${who} — ID: ${t.userId || "?"}\n   ${msg}`;
+      });
+      const kbRows = items.slice(0, 5).map(t => ([
+        { text: `✉️ Reply ${t.userId || ""}`, callback_data: `reply_uid:${t.userId || ""}` }
+      ]));
+      return bot.sendMessage(
+        chatId,
+        `📩 ${toFont("Recent Support Tickets")}:\n\n` + lines.join("\n\n"),
+        { reply_markup: { inline_keyboard: kbRows } }
+      );
+    }
     case BTN_REPLY: {
       if (!(await isOwner(userId))) return bot.sendMessage(chatId, toFont("Owner access only."));
       const cfg = await getData("botConfig");
@@ -1153,6 +1180,18 @@ bot.on("callback_query", async q => {
       return bot.answerCallbackQuery(q.id);
     }
     if (!(await isAdmin(userId))) return bot.answerCallbackQuery(q.id, { text: toFont("Admin only.") });
+    if (data.startsWith("reply_uid:")) {
+      if (!(await isOwner(userId))) return bot.answerCallbackQuery(q.id, { text: toFont("Owner only.") });
+      const targetId = data.slice(10).replace(/[^0-9]/g, "");
+      if (!targetId) return bot.answerCallbackQuery(q.id, { text: "Invalid ID" });
+      sessions.set(userId, { action: "reply_user_msg", targetUserId: targetId });
+      await bot.sendMessage(
+        chatId,
+        `✉️ ${toFont("Now send the reply message for User ID")} ${targetId}:`,
+        { reply_markup: cancelKeyboard }
+      );
+      return bot.answerCallbackQuery(q.id);
+    }
     if (data.startsWith("lock:")) {
       const id = data.slice(5);
       const f = (await getFiles())[id];
