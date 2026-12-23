@@ -425,6 +425,189 @@
   }
   .status-modal.show { display: grid; }
 
+
+  .input-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .input-row .glass-input {
+    padding-right: 50px;
+  }
+  .eye-btn {
+    position: absolute;
+    right: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08);
+    color: var(--text);
+    font-size: 15px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .badge-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(240, 184, 154, 0.16);
+    border: 1px solid rgba(240, 184, 154, 0.35);
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .history-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    margin-top: 8px;
+    font-size: 13px;
+  }
+  .history-meta {
+    color: var(--muted);
+    font-size: 11.5px;
+    margin-top: 2px;
+  }
+  .mini-glass-btn {
+    padding: 7px 11px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.24);
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .char-counter {
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: right;
+    margin-top: 6px;
+  }
+  .toast-msg {
+    position: fixed;
+    left: 50%;
+    bottom: 108px;
+    transform: translateX(-50%) translateY(12px);
+    z-index: 50;
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: rgba(15, 19, 32, 0.9);
+    border: 1px solid rgba(255,255,255,0.28);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    backdrop-filter: blur(14px);
+  }
+  .toast-msg.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+
+  .profile-card {
+    padding: 18px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .avatar-ring {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    padding: 2px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    flex-shrink: 0;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+  }
+  .avatar-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #121624;
+    color: #fff;
+    font-weight: 800;
+    font-size: 22px;
+    display: grid;
+    place-items: center;
+  }
+  .profile-name {
+    font-size: 17px;
+    font-weight: 800;
+  }
+  .profile-handle {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .meta-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .meta-badge {
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .user-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    margin-top: 8px;
+  }
+  .user-row-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .user-mini-av {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: rgba(255,255,255,0.12);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
 </style>
 </head>
 <body>
@@ -458,19 +641,51 @@
       </div>
     </header>
 
+    <!-- Profile Identity Card (inspired by Telegram profile card) -->
+    <section class="glass-card profile-card">
+      <div class="avatar-ring">
+        <div id="userAvatarBox" class="avatar-img">LN</div>
+      </div>
+      <div style="min-width:0;flex:1;">
+        <div id="profileName" class="profile-name">Telegram User</div>
+        <div id="profileHandle" class="profile-handle">@username</div>
+        <div class="meta-badges">
+          <span id="profileIdBadge" class="meta-badge">ID: --</span>
+          <span id="profileFilesBadge" class="meta-badge">Files: 0</span>
+          <span id="profileSinceBadge" class="meta-badge">Since --</span>
+        </div>
+      </div>
+    </section>
+
     <!-- Tab 1: Get Content -->
     <section id="panel-unlock" class="panel active">
       <div class="glass-card section-box">
         <div class="section-title">Get Content</div>
         <p class="section-desc">Enter your access password to unlock and download your assigned content.</p>
-        <input id="passInput" class="glass-input" type="password" placeholder="Enter password" autocomplete="off">
+        <div class="input-row">
+          <input id="passInput" class="glass-input" type="password" placeholder="Enter password" autocomplete="off">
+          <button id="togglePassBtn" class="eye-btn" type="button" title="Show/Hide Password">👁</button>
+        </div>
         <div style="height:12px;"></div>
         <button id="unlockBtn" class="glass-btn" type="button">Unlock Content</button>
         <div id="unlockStatus" class="status-msg"></div>
 
         <div id="resultCard" class="result-card">
+          <div id="countdownBadge" class="badge-pill" style="display:none;"></div>
           <div id="resultMeta" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
           <a id="downloadLink" class="glass-btn" style="display:block;text-decoration:none;text-align:center;" target="_blank" rel="noopener">Download</a>
+          <div class="btn-row">
+            <button id="copyLinkBtn" class="glass-btn glass-btn-secondary" style="margin:0;" type="button">📋 Copy Link</button>
+            <button id="clearResultBtn" class="glass-btn glass-btn-secondary" style="margin:0;" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div id="historyBox" style="margin-top:18px;display:none;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="font-size:13px;font-weight:700;color:var(--muted);">Recent Unlocks</div>
+            <button id="clearHistoryBtn" class="mini-glass-btn" type="button">Clear</button>
+          </div>
+          <div id="historyList"></div>
         </div>
       </div>
     </section>
@@ -480,7 +695,8 @@
       <div class="glass-card section-box">
         <div class="section-title">Direct Support</div>
         <p class="section-desc">Send your message or screenshot directly to Admin.</p>
-        <textarea id="supportText" class="glass-textarea" placeholder="Write your message here..."></textarea>
+        <textarea id="supportText" class="glass-textarea" maxlength="1000" placeholder="Write your message here..."></textarea>
+        <div id="charCounter" class="char-counter">0 / 1000</div>
         <div style="height:10px;"></div>
         <label class="glass-btn glass-btn-secondary" style="display:block;text-align:center;">
           Attach Screenshot
@@ -503,6 +719,13 @@
         <div class="guide-step">3. Need help? Use <strong>Support</strong> to send a message or screenshot straight to Admin.</div>
       </div>
     </section>
+      <div id="ownerClaimsBox" class="glass-card section-box" style="display:none;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <div class="section-title" style="margin:0;">Users & File Claims</div>
+          <button id="refreshUsersBtn" class="mini-glass-btn" type="button">Refresh</button>
+        </div>
+        <div id="ownerClaimsList"></div>
+      </div>
   </main>
 
   <!-- Large Animated Glassmorphism Bottom Navigation Bar -->
@@ -635,16 +858,27 @@
 
           const botCfgRes = await fetch(DB_ENDPOINT + "/botConfig.json", { cache: "no-store" });
           const botCfg = botCfgRes.ok ? ((await botCfgRes.json()) || {}) : {};
-          const botUser = String(botCfg.botUsername || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "").replace(/^@/, "").trim();
+          const botUser = String(
+            botCfg.botUsername ||
+            (tg && tg.initDataUnsafe && tg.initDataUnsafe.receiver && tg.initDataUnsafe.receiver.username) ||
+            (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) ||
+            ""
+          ).replace(/^@/, "").trim();
           const botLink = botUser ? ("https://t.me/" + botUser + "?start=ul_" + token) : "";
 
           document.getElementById("resultMeta").textContent =
             matched.expiresDate ? "Valid until " + matched.expiresDate : "Access granted";
+          startCountdown(matched.expiresAt);
 
           const dl = document.getElementById("downloadLink");
           if (botLink) {
             dl.textContent = "Open Bot To Receive File";
             dl.href = botLink;
+            saveHistoryItem({
+              label: matched.expiresDate ? "File (exp " + matched.expiresDate + ")" : "File Link",
+              date: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              link: botLink
+            });
             dl.style.display = "block";
             resultCard.classList.add("show");
             showStatus(statusEl, "ok", "Verified in Firebase. Opening bot chat...");
@@ -667,6 +901,128 @@
         }
       });
 
+
+      const toastEl = document.getElementById("toastMsg");
+      let toastTimer = null;
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+      }
+
+      // 1) Password show/hide toggle
+      const passInput = document.getElementById("passInput");
+      const togglePassBtn = document.getElementById("togglePassBtn");
+      togglePassBtn.addEventListener("click", () => {
+        const isPwd = passInput.type === "password";
+        passInput.type = isPwd ? "text" : "password";
+        togglePassBtn.textContent = isPwd ? "🙈" : "👁";
+      });
+
+      // Enter key submits unlock
+      passInput.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") document.getElementById("unlockBtn").click();
+      });
+
+      // 2) Live expiry countdown badge
+      let countdownInterval = null;
+      function startCountdown(expiresAt) {
+        clearInterval(countdownInterval);
+        const badge = document.getElementById("countdownBadge");
+        if (!expiresAt) {
+          badge.style.display = "none";
+          return;
+        }
+        const update = () => {
+          const rem = Number(expiresAt) - Date.now();
+          if (rem <= 0) {
+            badge.textContent = "⛔ Expired";
+            badge.style.display = "inline-flex";
+            clearInterval(countdownInterval);
+            return;
+          }
+          const h = Math.floor(rem / 3600000);
+          const m = Math.floor((rem % 3600000) / 60000);
+          const s = Math.floor((rem % 60000) / 1000);
+          badge.textContent = "⏳ Expires in " + h + "h " + m + "m " + s + "s";
+          badge.style.display = "inline-flex";
+        };
+        update();
+        countdownInterval = setInterval(update, 1000);
+      }
+
+      // 3) Copy link & clear result
+      const downloadLink = document.getElementById("downloadLink");
+      document.getElementById("copyLinkBtn").addEventListener("click", async () => {
+        const href = downloadLink.getAttribute("href") || "";
+        if (!href) return showToast("No link to copy");
+        try {
+          await navigator.clipboard.writeText(href);
+          showToast("Link copied!");
+        } catch (_) {
+          showToast("Copy not supported");
+        }
+      });
+      document.getElementById("clearResultBtn").addEventListener("click", () => {
+        document.getElementById("resultCard").classList.remove("show");
+        passInput.value = "";
+        clearInterval(countdownInterval);
+      });
+
+      // 4) Local recent unlock history (per Telegram user)
+      const histKey = "ln_unlock_hist_" + tgUser.id;
+      function loadHistory() {
+        try { return JSON.parse(localStorage.getItem(histKey) || "[]"); } catch (_) { return []; }
+      }
+      function saveHistoryItem(item) {
+        const list = loadHistory().filter(x => x.link !== item.link);
+        list.unshift(item);
+        localStorage.setItem(histKey, JSON.stringify(list.slice(0, 5)));
+        renderHistory();
+      }
+      function renderHistory() {
+        const list = loadHistory();
+        const box = document.getElementById("historyBox");
+        const container = document.getElementById("historyList");
+        if (!list.length) {
+          box.style.display = "none";
+          return;
+        }
+        box.style.display = "block";
+        container.innerHTML = "";
+        list.forEach((entry) => {
+          const row = document.createElement("div");
+          row.className = "history-item";
+          row.innerHTML =
+            "<div><div style=\"font-weight:700;\">" + (entry.label || "Unlocked Content") + "</div>" +
+            "<div class=\"history-meta\">" + (entry.date || "") + "</div></div>" +
+            "<button class=\"mini-glass-btn\" type=\"button\">Open</button>";
+          row.querySelector("button").addEventListener("click", () => {
+            if (entry.link && tg && typeof tg.openTelegramLink === "function") {
+              tg.openTelegramLink(entry.link);
+            } else if (entry.link) {
+              window.open(entry.link, "_blank", "noopener");
+            }
+          });
+          container.appendChild(row);
+        });
+      }
+      document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+        localStorage.removeItem(histKey);
+        renderHistory();
+        showToast("History cleared");
+      });
+      renderHistory();
+
+      // 5) Support character counter + 2MB screenshot guard
+      const supportText = document.getElementById("supportText");
+      const charCounter = document.getElementById("charCounter");
+      supportText.addEventListener("input", () => {
+        charCounter.textContent = supportText.value.length + " / 1000";
+      });
+
       // Screenshot preview
       let selectedPhotoDataUrl = "";
       document.getElementById("supportPhoto").addEventListener("change", (e) => {
@@ -675,6 +1031,11 @@
         if (!file) {
           selectedPhotoDataUrl = "";
           img.classList.remove("show");
+          return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+          showToast("Image must be under 2MB");
+          e.target.value = "";
           return;
         }
         const reader = new FileReader();
@@ -791,6 +1152,89 @@
       checkBotStatus();
       setInterval(checkBotStatus, 30000);
 
+      // Profile identity + files received counter from Firebase
+      async function loadUserIdentity() {
+        const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "Telegram User";
+        document.getElementById("profileName").textContent = fullName;
+        document.getElementById("profileHandle").textContent = tgUser.username ? ("@" + tgUser.username) : "No username";
+        document.getElementById("profileIdBadge").textContent = "ID: " + tgUser.id;
+
+        const avatarBox = document.getElementById("userAvatarBox");
+        avatarBox.textContent = (fullName.trim()[0] || "U").toUpperCase();
+
+        try {
+          const [uRes, cfgRes] = await Promise.all([
+            fetch(DB_ENDPOINT + "/users/" + tgUser.id + ".json", { cache: "no-store" }),
+            fetch(DB_ENDPOINT + "/botConfig.json", { cache: "no-store" })
+          ]);
+          const uData = uRes.ok ? ((await uRes.json()) || {}) : {};
+          const cfgData = cfgRes.ok ? ((await cfgRes.json()) || {}) : {};
+
+          const filesCount = Number(uData.filesReceived || 0);
+          document.getElementById("profileFilesBadge").textContent = "Files: " + filesCount;
+
+          if (uData.firstSeenAt) {
+            const d = new Date(Number(uData.firstSeenAt));
+            const month = d.toLocaleString("en-US", { month: "short" });
+            document.getElementById("profileSinceBadge").textContent = "Since " + month + " " + d.getFullYear();
+          }
+
+          if (uData.photoUrl) {
+            const img = document.createElement("img");
+            img.src = uData.photoUrl;
+            img.alt = fullName;
+            img.className = "avatar-img";
+            avatarBox.replaceWith(img);
+            img.id = "userAvatarBox";
+          }
+
+          // Owner view: show all users with photo, name, ID, and files received
+          if (cfgData.adminId && String(cfgData.adminId) === String(tgUser.id)) {
+            const box = document.getElementById("ownerClaimsBox");
+            box.style.display = "block";
+            await loadOwnerUsers();
+          }
+        } catch (_) {}
+      }
+
+      async function loadOwnerUsers() {
+        const listEl = document.getElementById("ownerClaimsList");
+        listEl.innerHTML = "<div class=\"history-meta\">Loading...</div>";
+        try {
+          const r = await fetch(DB_ENDPOINT + "/users.json", { cache: "no-store" });
+          const users = r.ok ? ((await r.json()) || {}) : {};
+          const arr = Object.values(users).filter(Boolean).sort((a, b) => (b.filesReceived || 0) - (a.filesReceived || 0));
+          if (!arr.length) {
+            listEl.innerHTML = "<div class=\"history-meta\">No users found.</div>";
+            return;
+          }
+          listEl.innerHTML = "";
+          arr.slice(0, 25).forEach((u) => {
+            const name = [u.firstName, u.lastName].filter(Boolean).join(" ") || "User";
+            const row = document.createElement("div");
+            row.className = "user-row";
+            const avHtml = u.photoUrl
+              ? "<img class=\"user-mini-av\" src=\"" + u.photoUrl + "\" alt=\"\">"
+              : "<div class=\"user-mini-av\">" + (name[0] || "U").toUpperCase() + "</div>";
+            row.innerHTML =
+              "<div class=\"user-row-left\">" + avHtml +
+              "<div style=\"min-width:0;\"><div style=\"font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">" + name + "</div>" +
+              "<div class=\"history-meta\">" + (u.username ? "@" + u.username + " • " : "") + "ID: " + u.id + "</div></div></div>" +
+              "<span class=\"meta-badge\">Files: " + Number(u.filesReceived || 0) + "</span>";
+            listEl.appendChild(row);
+          });
+        } catch (_) {
+          listEl.innerHTML = "<div class=\"history-meta\">Could not load users.</div>";
+        }
+      }
+
+      const refreshUsersBtn = document.getElementById("refreshUsersBtn");
+      if (refreshUsersBtn) {
+        refreshUsersBtn.addEventListener("click", loadOwnerUsers);
+      }
+
+      loadUserIdentity();
+
     })();
   </script>
 
@@ -814,5 +1258,6 @@
     </div>
   </div>
 
+  <div id="toastMsg" class="toast-msg" role="status" aria-live="polite"></div>
 </body>
 </html>
