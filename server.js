@@ -279,10 +279,13 @@ const BTN_ADD_URL = `🔗 ${toFont("Add File URL")}`;
 const BTN_MANAGE = `🗂 ${toFont("Manage Files")}`;
 const BTN_STATS = `📊 ${toFont("Statistics")}`;
 const BTN_SET_CHANNEL = `📢 ${toFont("Set Channel")}`;
+const BTN_ADD_SUBADMIN = `➕ ${toFont("Add Sub-Admin")}`;
+const BTN_DEL_SUBADMIN = `➖ ${toFont("Del Sub-Admin")}`;
 
 const MENU_BUTTONS = new Set([
   BTN_BROWSE, BTN_SEARCH, BTN_UPDATES, BTN_ACCOUNT, BTN_ABOUT, BTN_HELP,
-  BTN_UPLOAD, BTN_ADD_URL, BTN_MANAGE, BTN_STATS, BTN_SET_CHANNEL
+  BTN_UPLOAD, BTN_ADD_URL, BTN_MANAGE, BTN_STATS, BTN_SET_CHANNEL,
+  BTN_ADD_SUBADMIN, BTN_DEL_SUBADMIN
 ]);
 
 const adminReplyKeyboard = {
@@ -290,6 +293,7 @@ const adminReplyKeyboard = {
     [{ text: BTN_BROWSE }, { text: BTN_SEARCH }],
     [{ text: BTN_UPLOAD }, { text: BTN_ADD_URL }],
     [{ text: BTN_MANAGE }, { text: BTN_STATS }],
+    [{ text: BTN_ADD_SUBADMIN }, { text: BTN_DEL_SUBADMIN }],
     [{ text: BTN_SET_CHANNEL }, { text: BTN_UPDATES }],
     [{ text: BTN_ACCOUNT }, { text: BTN_ABOUT }],
     [{ text: BTN_HELP }]
@@ -757,6 +761,27 @@ bot.on("message", async msg => {
         `${toFont("Current channel")}: ${current || toFont("Not set")}\n\n${toFont("Send the channel username (@channel), t.me link, or send")} clear ${toFont("to remove it.")}`
       );
     }
+    case BTN_ADD_SUBADMIN: {
+      if (!(await isOwner(userId))) return bot.sendMessage(chatId, toFont("Owner access only."));
+      sessions.set(userId, { action: "add_subadmin" });
+      return bot.sendMessage(
+        chatId,
+        `➕ ${toFont("Send the Telegram User ID to add as Sub-Admin (File Manager).")}`,
+        { reply_markup: cancelKeyboard }
+      );
+    }
+    case BTN_DEL_SUBADMIN: {
+      if (!(await isOwner(userId))) return bot.sendMessage(chatId, toFont("Owner access only."));
+      const subs = await getData("subAdmins");
+      const activeIds = Object.entries(subs).filter(([, v]) => v && v.active).map(([k]) => k);
+      sessions.set(userId, { action: "del_subadmin" });
+      const listTxt = activeIds.length ? activeIds.join(", ") : toFont("none");
+      return bot.sendMessage(
+        chatId,
+        `➖ ${toFont("Send the Telegram User ID to remove from Sub-Admin.")}\n${toFont("Active")}: ${listTxt}`,
+        { reply_markup: cancelKeyboard }
+      );
+    }
     case BTN_ACCOUNT:
       return bot.sendMessage(chatId, `${toFont("Your Telegram ID")}: ${userId}`);
     case BTN_ABOUT:
@@ -863,6 +888,43 @@ bot.on("message", async msg => {
         `⏳ ${toFont("Expiry date saved:")} ${parsed.expiresDate}\n${toFont("The file will auto-expire after that day.")}`,
         { reply_markup: adminReplyKeyboard }
       );
+    }
+    if (session.action === "add_subadmin") {
+      if (!(await isOwner(userId))) {
+        sessions.delete(userId);
+        return bot.sendMessage(chatId, toFont("Owner access only."));
+      }
+      const targetId = text.replace(/[^0-9]/g, "");
+      if (!targetId) {
+        return bot.sendMessage(chatId, toFont("Send a valid numeric Telegram User ID."), { reply_markup: cancelKeyboard });
+      }
+      await db(`subAdmins/${targetId}`, "PUT", {
+        id: String(targetId),
+        active: true,
+        addedBy: String(userId),
+        addedAt: Date.now()
+      });
+      sessions.delete(userId);
+      bot.sendMessage(targetId, `🛡 ${toFont("You have been granted File Manager access (upload, lock/password, manage files only).")}`).catch(() => {});
+      return bot.sendMessage(chatId, `✅ ${toFont("File Manager added")}: ${targetId}`, { reply_markup: adminReplyKeyboard });
+    }
+    if (session.action === "del_subadmin") {
+      if (!(await isOwner(userId))) {
+        sessions.delete(userId);
+        return bot.sendMessage(chatId, toFont("Owner access only."));
+      }
+      const targetId = text.replace(/[^0-9]/g, "");
+      if (!targetId) {
+        return bot.sendMessage(chatId, toFont("Send a valid numeric Telegram User ID."), { reply_markup: cancelKeyboard });
+      }
+      if (targetId === String(userId)) {
+        await db("botConfig/adminId", "PUT", "");
+        sessions.delete(userId);
+        return bot.sendMessage(chatId, `🗑 ${toFont("Owner ID cleared. Next /start claims owner.")}`, { reply_markup: { remove_keyboard: true } });
+      }
+      await db(`subAdmins/${targetId}`, "DELETE");
+      sessions.delete(userId);
+      return bot.sendMessage(chatId, `🗑 ${toFont("File Manager removed")}: ${targetId}`, { reply_markup: adminReplyKeyboard });
     }
     if (session.action === "set_channel") {
       if (!(await isOwner(userId))) {
