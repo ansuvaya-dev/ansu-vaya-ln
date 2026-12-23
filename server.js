@@ -281,11 +281,12 @@ const BTN_STATS = `📊 ${toFont("Statistics")}`;
 const BTN_SET_CHANNEL = `📢 ${toFont("Set Channel")}`;
 const BTN_ADD_SUBADMIN = `➕ ${toFont("Add Sub-Admin")}`;
 const BTN_DEL_SUBADMIN = `➖ ${toFont("Del Sub-Admin")}`;
+const BTN_REPLY = `✉️ ${toFont("Reply User")}`;
 
 const MENU_BUTTONS = new Set([
   BTN_BROWSE, BTN_SEARCH, BTN_UPDATES, BTN_ACCOUNT, BTN_ABOUT, BTN_HELP,
   BTN_UPLOAD, BTN_ADD_URL, BTN_MANAGE, BTN_STATS, BTN_SET_CHANNEL,
-  BTN_ADD_SUBADMIN, BTN_DEL_SUBADMIN
+  BTN_ADD_SUBADMIN, BTN_DEL_SUBADMIN, BTN_REPLY
 ]);
 
 const adminReplyKeyboard = {
@@ -294,9 +295,9 @@ const adminReplyKeyboard = {
     [{ text: BTN_UPLOAD }, { text: BTN_ADD_URL }],
     [{ text: BTN_MANAGE }, { text: BTN_STATS }],
     [{ text: BTN_ADD_SUBADMIN }, { text: BTN_DEL_SUBADMIN }],
-    [{ text: BTN_SET_CHANNEL }, { text: BTN_UPDATES }],
-    [{ text: BTN_ACCOUNT }, { text: BTN_ABOUT }],
-    [{ text: BTN_HELP }]
+    [{ text: BTN_SET_CHANNEL }, { text: BTN_REPLY }],
+    [{ text: BTN_UPDATES }, { text: BTN_ACCOUNT }],
+    [{ text: BTN_ABOUT }, { text: BTN_HELP }]
   ],
   resize_keyboard: true
 };
@@ -538,13 +539,15 @@ async function forwardSupportToAdmin(msg) {
     await bot.sendMessage(adminId, bodyText);
   }
 
-  await db(`supportTickets/${Date.now()}_${userId}`, "PUT", {
+  const ticketObj = {
     userId,
     username,
     name,
     text: msg.text || msg.caption || "",
     createdAt: Date.now()
-  }).catch(() => {});
+  };
+  await db(`supportTickets/${Date.now()}_${userId}`, "PUT", ticketObj).catch(() => {});
+  await db("botConfig/lastSupportUserId", "PUT", String(userId)).catch(() => {});
 
   sessions.delete(userId);
   await bot.sendMessage(msg.chat.id, `✅ ${toFont("Your message has been sent directly to Admin.")}`);
@@ -786,6 +789,21 @@ bot.on("message", async msg => {
       return bot.sendMessage(chatId, `${toFont("Your Telegram ID")}: ${userId}`);
     case BTN_ABOUT:
       return bot.sendMessage(chatId, `${toFont("Ln File Store")} — ${toFont("Secure File Delivery")}`);
+    case BTN_REPLY: {
+      if (!(await isOwner(userId))) return bot.sendMessage(chatId, toFont("Owner access only."));
+      const cfg = await getData("botConfig");
+      const lastUid = String(cfg.lastSupportUserId || "").replace(/[^0-9]/g, "");
+      sessions.set(userId, { action: "reply_user_id", defaultUserId: lastUid });
+      const hint = lastUid
+        ? `
+${toFont("Last support user")}: ${lastUid} (${toFont("send")} last ${toFont("to use")})`
+        : "";
+      return bot.sendMessage(
+        chatId,
+        `✉️ ${toFont("Send the Telegram User ID to reply to.")}${hint}`,
+        { reply_markup: cancelKeyboard }
+      );
+    }
     case BTN_HELP:
       sessions.set(userId, { action: "support_message" });
       return bot.sendMessage(
@@ -1019,6 +1037,46 @@ bot.on("message", async msg => {
       sessions.delete(userId);
       return sendFileList(chatId, text);
     }
+    if (session.action === "reply_user_id") {
+      if (!(await isOwner(userId))) {
+        sessions.delete(userId);
+        return bot.sendMessage(chatId, toFont("Owner access only."));
+      }
+      const targetId = text.toLowerCase() === "last"
+        ? String(session.defaultUserId || "").replace(/[^0-9]/g, "")
+        : text.replace(/[^0-9]/g, "");
+      if (!targetId) {
+        return bot.sendMessage(chatId, toFont("Send a valid numeric Telegram User ID (or last)."), { reply_markup: cancelKeyboard });
+      }
+      sessions.set(userId, { action: "reply_user_msg", targetUserId: targetId });
+      return bot.sendMessage(
+        chatId,
+        `✉️ ${toFont("Now send the reply message for User ID")} ${targetId}:`,
+        { reply_markup: cancelKeyboard }
+      );
+    }
+    if (session.action === "reply_user_msg") {
+      if (!(await isOwner(userId))) {
+        sessions.delete(userId);
+        return bot.sendMessage(chatId, toFont("Owner access only."));
+      }
+      const targetId = String(session.targetUserId || "");
+      sessions.delete(userId);
+      try {
+        await bot.sendMessage(targetId, `📩 ${toFont("Admin Reply")}:
+
+${text}`);
+        await db(`supportReplies/${Date.now()}_${targetId}`, "PUT", {
+          toUserId: targetId,
+          byOwnerId: String(userId),
+          text,
+          sentAt: Date.now()
+        }).catch(() => {});
+        return bot.sendMessage(chatId, `✅ ${toFont("Reply sent to")} ${targetId}.`, { reply_markup: adminReplyKeyboard });
+      } catch (e) {
+        return bot.sendMessage(chatId, `❌ ${toFont("Failed to send reply")}: ${safeName(e.message)}`, { reply_markup: adminReplyKeyboard });
+      }
+    }
     if (session.action === "rename") {
       await db(`files/${session.fileId}/name`, "PUT", safeName(text));
       sessions.delete(userId);
@@ -1184,6 +1242,9 @@ setInterval(async () => {
         t.hasPhoto ? `🖼 ${toFont("Screenshot attached in Mini App")}` : ""
       ].filter(Boolean).join("\n");
       await bot.sendMessage(adminId, line);
+      if (t.userId) {
+        await db("botConfig/lastSupportUserId", "PUT", String(t.userId)).catch(() => {});
+      }
       await db(`supportTickets/${key}`, "PATCH", { relayed: true, relayedAt: Date.now() });
     }
   } catch (_) {}
