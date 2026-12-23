@@ -423,7 +423,7 @@ async function deliverOrLockFile(chatId, userId, id, f) {
       { reply_markup: cancelKeyboard }
     );
   }
-  return sendSingleFile(chatId, f, userId, session.fileId);
+  return sendSingleFile(chatId, f, userId, id);
 }
 
 async function sendFileList(chatId, query = "") {
