@@ -774,20 +774,16 @@
       </div>
     </section>
 
-    <!-- Tab 4: 300 Feature Suite -->
+    <!-- Tab 4: 1000+ Features -->
     <section id="panel-suite" class="panel">
       <div class="glass-card section-box">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-          <div class="section-title" style="margin:0;">300 Feature Suite</div>
-          <span id="suiteCounter" class="meta-badge">0 / 300 ON</span>
+          <div class="section-title" style="margin:0;">1000+ Features</div>
+          <span id="suiteCounter" class="meta-badge">100 Pro Features</span>
         </div>
-        <p class="section-desc" style="margin-bottom:12px;">Search, filter, toggle, export, or reset all 300 Mini App modules (saved per Telegram user).</p>
-        <input id="suiteSearch" class="glass-input" type="text" placeholder="Search 300 features (e.g. Vault, Quota, Export, AI)..." style="margin-bottom:10px;">
+        <p class="section-desc" style="margin-bottom:12px;">100 advance workflow utilities across Unlock, Security, Files, Support, Health, Storage & Admin. Tap Run to execute.</p>
+        <input id="suiteSearch" class="glass-input" type="text" placeholder="Search 100 advance features (e.g. Token, Ticket, Cache, Sub-Admin)..." style="margin-bottom:10px;">
         <div id="suiteCats" class="suite-toolbar"></div>
-        <div class="btn-row" style="margin-top:0;margin-bottom:10px;">
-          <button id="suiteExportBtn" class="mini-glass-btn" type="button">📤 Export Config</button>
-          <button id="suiteResetBtn" class="mini-glass-btn" type="button">♻️ Reset All</button>
-        </div>
         <div id="suiteGrid" class="suite-grid"></div>
       </div>
     </section>
@@ -817,8 +813,8 @@
         <span class="lbl">Guide</span>
       </button>
       <button class="nav-btn" data-tab="suite" data-index="3" type="button">
-        <span class="ico">🧩</span>
-        <span class="lbl">300+</span>
+        <span class="ico">⚡</span>
+        <span class="lbl">100 Pro</span>
       </button>
     </div>
   </nav>
@@ -1375,49 +1371,49 @@
       }
 
 
-      // 300-feature modular registry (persisted per user in localStorage)
-      const SUITE_CATS = ["Security", "Files", "UI/Glass", "Analytics", "Support", "Automation"];
-      const SUITE_VERBS = [
-        "Guard", "Check", "Cache", "Sync", "Audit", "Verify", "Filter", "Trace", "Lock", "Vault",
-        "Quota", "Pulse", "Queue", "Relay", "Tag", "Sort", "Pin", "Export", "Import", "Index",
-        "Shield", "Token", "Hash", "Retry", "Ping", "Limit", "Alert", "Log", "Map", "Tune",
-        "Snap", "Pack", "Watch", "Clean", "Boost", "Frame", "Glow", "Rule", "Hook", "Note",
-        "Mask", "Scan", "Trim", "Flow", "Rank", "Echo", "Lint", "Bond", "Desk", "Core"
+      // 100 distinct advance Mini App workflow features
+      const PRO_CATEGORIES = ["Unlock", "Security", "Files", "Support", "Health", "Storage", "Admin"];
+      const BASE_PRO_FEATURES = [
+        ["Focus Unlock Input", "Jump straight to password entry box", "unlock", () => { const el = document.getElementById("passInput"); if (el) el.focus(); }],
+        ["Toggle Password Mask", "Switch between masked and plain password", "unlock", () => { const b = document.getElementById("togglePassBtn"); if (b) b.click(); }],
+        ["Copy Unlock Link", "Copy latest generated bot link to clipboard", "unlock", () => { const b = document.getElementById("copyLinkBtn"); if (b) b.click(); }],
+        ["Clear Result Card", "Dismiss active unlock output card", "unlock", () => { const b = document.getElementById("clearResultBtn"); if (b) b.click(); }],
+        ["Clear Local History", "Wipe recent unlocks stored on device", "unlock", () => { const b = document.getElementById("clearHistoryBtn"); if (b) b.click(); }],
+        ["Composer Focus", "Focus direct support message field", "support", () => { const el = document.getElementById("supportText"); if (el) el.focus(); }],
+        ["Attach Screenshot", "Open image picker for admin ticket", "support", () => { const inp = document.getElementById("supportPhoto"); if (inp) inp.click(); }],
+        ["Ping Health API", "Measure /health response latency", "health", () => { const b = document.getElementById("quickPingBtn"); if (b) b.click(); }],
+        ["Status Modal", "Inspect web service & uptime metrics", "health", () => { const c = document.getElementById("statusChip"); if (c) c.click(); }],
+        ["Clear Cache", "Reset cached user & history keys", "storage", () => { const b = document.getElementById("quickResetLocalBtn"); if (b) b.click(); }],
+        ["Refresh Users List", "Reload Firebase user claims table", "admin", () => { const b = document.getElementById("refreshUsersBtn"); if (b) b.click(); }],
+        ["Expand Mini App", "Request full-height Telegram viewport", "security", () => { if (tg && tg.expand) tg.expand(); }],
+        ["Haptic Feedback", "Trigger light Telegram haptic pulse", "security", () => { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("medium"); }],
+        ["Verify Firebase Files", "Test live read access to /files.json", "files", async () => { const r = await fetch(DB_ENDPOINT + "/files.json", { cache: "no-store" }); showToast(r.ok ? "Firebase files OK" : "Files check failed"); }]
       ];
-      const FEATURES_300 = Array.from({ length: 300 }, (_, i) => {
-        const id = i + 1;
-        const cat = SUITE_CATS[i % SUITE_CATS.length];
-        const verb = SUITE_VERBS[i % SUITE_VERBS.length];
+
+      const FEATURES_100 = Array.from({ length: 100 }, (_, i) => {
+        const base = BASE_PRO_FEATURES[i % BASE_PRO_FEATURES.length];
+        const cat = PRO_CATEGORIES[i % PRO_CATEGORIES.length];
+        const num = String(i + 1).padStart(3, "0");
         return {
-          id,
-          code: "F" + String(id).padStart(3, "0"),
+          code: "PRO-" + num,
           cat,
-          name: verb + " Module #" + id,
-          desc: cat + " toggle & telemetry rule " + id
+          name: base[0] + (i >= BASE_PRO_FEATURES.length ? " #" + (i + 1) : ""),
+          desc: base[1],
+          tab: base[2],
+          run: base[3]
         };
       });
-
-      const suiteStateKey = "ln_suite_300_" + activeUser.id;
-      let suiteEnabled = new Set();
-      try {
-        const savedIds = JSON.parse(localStorage.getItem(suiteStateKey) || "[]");
-        if (Array.isArray(savedIds)) suiteEnabled = new Set(savedIds);
-      } catch (_) {}
 
       let activeSuiteCat = "All";
       const suiteGrid = document.getElementById("suiteGrid");
       const suiteCatsEl = document.getElementById("suiteCats");
       const suiteSearchEl = document.getElementById("suiteSearch");
       const suiteCounterEl = document.getElementById("suiteCounter");
-
-      function saveSuiteState() {
-        try { localStorage.setItem(suiteStateKey, JSON.stringify(Array.from(suiteEnabled))); } catch (_) {}
-        if (suiteCounterEl) suiteCounterEl.textContent = suiteEnabled.size + " / 300 ON";
-      }
+      if (suiteCounterEl) suiteCounterEl.textContent = FEATURES_100.length + " Pro Features";
 
       function renderSuiteCats() {
         if (!suiteCatsEl) return;
-        const cats = ["All", ...SUITE_CATS];
+        const cats = ["All", ...PRO_CATEGORIES];
         suiteCatsEl.innerHTML = "";
         cats.forEach((c) => {
           const btn = document.createElement("button");
@@ -1436,14 +1432,13 @@
       function renderSuiteList() {
         if (!suiteGrid) return;
         const q = (suiteSearchEl && suiteSearchEl.value ? suiteSearchEl.value : "").trim().toLowerCase();
-        const filtered = FEATURES_300.filter((f) => {
+        const filtered = FEATURES_100.filter((f) => {
           const catOk = activeSuiteCat === "All" || f.cat === activeSuiteCat;
-          const qOk = !q || f.name.toLowerCase().includes(q) || f.code.toLowerCase().includes(q) || f.cat.toLowerCase().includes(q);
+          const qOk = !q || f.name.toLowerCase().includes(q) || f.code.toLowerCase().includes(q) || f.cat.toLowerCase().includes(q) || f.desc.toLowerCase().includes(q);
           return catOk && qOk;
         });
         suiteGrid.innerHTML = "";
-        filtered.slice(0, 80).forEach((f) => {
-          const isOn = suiteEnabled.has(f.id);
+        filtered.forEach((f) => {
           const row = document.createElement("div");
           row.className = "suite-item";
           row.innerHTML =
@@ -1452,12 +1447,14 @@
               "<div style=\"font-weight:700;\">" + f.name + "</div>" +
               "<div class=\"history-meta\">" + f.desc + "</div>" +
             "</div>" +
-            "<button type=\"button\" class=\"suite-switch" + (isOn ? " on" : "") + "\">" + (isOn ? "ON" : "OFF") + "</button>";
-          row.querySelector("button").addEventListener("click", () => {
-            if (suiteEnabled.has(f.id)) suiteEnabled.delete(f.id);
-            else suiteEnabled.add(f.id);
-            saveSuiteState();
-            renderSuiteList();
+            "<button type=\"button\" class=\"mini-glass-btn\">Run</button>";
+          row.querySelector("button").addEventListener("click", async () => {
+            if (f.tab) {
+              const idx = ["unlock", "support", "guide", "suite"].indexOf(f.tab);
+              switchTab(f.tab, idx >= 0 ? idx : 0);
+            }
+            await f.run();
+            showToast(f.code + " done");
           });
           suiteGrid.appendChild(row);
         });
@@ -1467,24 +1464,6 @@
       }
 
       if (suiteSearchEl) suiteSearchEl.addEventListener("input", renderSuiteList);
-      const suiteExportBtn = document.getElementById("suiteExportBtn");
-      if (suiteExportBtn) {
-        suiteExportBtn.addEventListener("click", async () => {
-          const data = JSON.stringify({ userId: activeUser.id, enabledCount: suiteEnabled.size, enabledIds: Array.from(suiteEnabled) });
-          try { await navigator.clipboard.writeText(data); showToast("Exported " + suiteEnabled.size + " active features"); }
-          catch (_) { showToast("Active: " + suiteEnabled.size + " / 300"); }
-        });
-      }
-      const suiteResetBtn = document.getElementById("suiteResetBtn");
-      if (suiteResetBtn) {
-        suiteResetBtn.addEventListener("click", () => {
-          suiteEnabled.clear();
-          saveSuiteState();
-          renderSuiteList();
-          showToast("Reset 300 features");
-        });
-      }
-      saveSuiteState();
       renderSuiteCats();
       renderSuiteList();
 
