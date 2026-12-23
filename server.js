@@ -62,6 +62,13 @@ const bot = new TelegramBot(TOKEN, {
   }
 });
 bot.deleteWebHook({ drop_pending_updates: false }).catch(() => {});
+// Graceful shutdown so Render deploys stop the old instance's polling immediately
+process.on("SIGTERM", () => {
+  bot.stopPolling().finally(() => process.exit(0));
+});
+process.on("SIGINT", () => {
+  bot.stopPolling().finally(() => process.exit(0));
+});
 const sessions = new Map();
 const recentUpdates = new Map();
 const inFlight = new Set();
@@ -79,10 +86,26 @@ function isDuplicate(key, ttlMs = 60000) {
   return false;
 }
 
+async function claimGlobalOnce(key) {
+  const safeKey = String(key).replace(/[.#$[\]/]/g, "_");
+  const now = Date.now();
+  try {
+    const existing = await db(`processedEvents/${safeKey}`);
+    if (existing && (now - Number(existing)) < 120000) return false;
+    await db(`processedEvents/${safeKey}`, "PUT", now);
+    return true;
+  } catch (_) {
+    // Fallback to local dedup if Firebase is temporarily slow
+    return true;
+  }
+}
+
 async function runExclusive(key, fn) {
   if (inFlight.has(key) || isDuplicate(key)) return;
   inFlight.add(key);
   try {
+    const ok = await claimGlobalOnce(key);
+    if (!ok) return;
     return await fn();
   } finally {
     inFlight.delete(key);
@@ -307,8 +330,72 @@ async function addFile(data) {
 
 async function getFiles() { return await getData("files"); }
 
-async function sendSingleFile(chatId, f) {
+
+const avatarCache = new Map();
+async function fetchUserPhotoDataUrl(userId) {
+  const key = String(userId);
+  const cached = avatarCache.get(key);
+  if (cached && (Date.now() - cached.ts) < 6 * 3600 * 1000) return cached.url;
+  try {
+    const photos = await bot.getUserProfilePhotos(Number(userId), { limit: 1 });
+    if (!photos || !photos.total_count || !photos.photos || !photos.photos[0] || !photos.photos[0].length) {
+      return "";
+    }
+    const sizes = photos.photos[0];
+    const best = sizes[sizes.length - 1];
+    const fileLink = await bot.getFileLink(best.file_id);
+    const resp = await fetch(fileLink);
+    if (!resp.ok) return "";
+    const buf = Buffer.from(await resp.arrayBuffer());
+    const mime = resp.headers.get("content-type") || "image/jpeg";
+    const dataUrl = `data:${mime};base64,${buf.toString("base64")}`;
+    avatarCache.set(key, { url: dataUrl, ts: Date.now() });
+    return dataUrl;
+  } catch (_) {
+    return "";
+  }
+}
+
+async function recordUserProfile(msgFrom, incrementFiles = false) {
+  if (!msgFrom || !msgFrom.id) return;
+  const uid = String(msgFrom.id);
+  const existing = (await db(`users/${uid}`)) || {};
+  const photoUrl = existing.photoUrl || (await fetchUserPhotoDataUrl(uid));
+  const filesReceived = Number(existing.filesReceived || 0) + (incrementFiles ? 1 : 0);
+  const now = Date.now();
+  await db(`users/${uid}`, "PUT", {
+    id: msgFrom.id,
+    username: msgFrom.username || "",
+    firstName: msgFrom.first_name || "",
+    lastName: msgFrom.last_name || "",
+    photoUrl: photoUrl || "",
+    filesReceived,
+    firstSeenAt: existing.firstSeenAt || now,
+    lastSeenAt: now
+  }).catch(() => {});
+}
+
+async function recordFileClaim(userId, fileId, fileName) {
+  const uid = String(userId);
+  const existing = (await db(`users/${uid}`)) || {};
+  const filesReceived = Number(existing.filesReceived || 0) + 1;
+  await db(`users/${uid}`, "PATCH", {
+    filesReceived,
+    lastFileAt: Date.now(),
+    lastFileName: safeName(fileName || fileId)
+  }).catch(() => {});
+  await db(`userClaims/${uid}/${Date.now()}_${fileId}`, "PUT", {
+    fileId,
+    fileName: safeName(fileName || fileId),
+    claimedAt: Date.now()
+  }).catch(() => {});
+}
+
+async function sendSingleFile(chatId, f, userId = null, fileId = "") {
   if (!f) return bot.sendMessage(chatId, toFont("File not found."));
+  if (userId) {
+    recordFileClaim(userId, fileId || "file", f.name).catch(() => {});
+  }
   if (f.fileId) {
     return bot.sendDocument(chatId, f.fileId, { caption: `📄 ${toFont(safeName(f.name))}` });
   }
@@ -336,7 +423,7 @@ async function deliverOrLockFile(chatId, userId, id, f) {
       { reply_markup: cancelKeyboard }
     );
   }
-  return sendSingleFile(chatId, f);
+  return sendSingleFile(chatId, f, userId, session.fileId);
 }
 
 async function sendFileList(chatId, query = "") {
@@ -416,11 +503,7 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
     try {
       const firstAdmin = await claimFirstAdmin(userId);
 
-      db(`users/${userId}`, "PUT", {
-        id: userId,
-        username: msg.from.username || "",
-        firstName: msg.from.first_name || ""
-      }).catch(() => {});
+      recordUserProfile(msg.from, false).catch(() => {});
 
       if (payload.startsWith("ul_")) {
         const token = payload.slice(3);
@@ -444,7 +527,7 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
           return bot.sendMessage(chatId, `⛔ ${toFont("This file has expired.")}`);
         }
         await bot.sendMessage(chatId, `🔓 ${toFont("Unlocked! Sending your file...")}`);
-        return await sendSingleFile(chatId, fileData);
+        return await sendSingleFile(chatId, fileData, userId, ticket.fileId);
       }
 
       if (payload.startsWith("file_")) {
@@ -462,6 +545,7 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
 });
 
 bot.onText(/^\/admin$/, async msg => {
+  await runExclusive(`cmd:admin:${msg.chat.id}:${msg.message_id}`, async () => {
   sessions.delete(msg.from.id);
   const role = await getRole(msg.from.id);
   if (role === "owner") {
@@ -471,6 +555,7 @@ bot.onText(/^\/admin$/, async msg => {
     return bot.sendMessage(msg.chat.id, `🛡 ${toFont("File Manager Panel is active.")}`, { reply_markup: subAdminReplyKeyboard });
   }
   bot.sendMessage(msg.chat.id, toFont("Admin access only."));
+  });
 });
 
 bot.onText(/^\/addadmin(?:\s+(\d+))?$/, async (msg, match) => {
@@ -520,12 +605,9 @@ bot.on("message", async msg => {
   const userId = msg.from && msg.from.id;
   if (!userId) return;
   if (isDuplicate(`msg:${chatId}:${msg.message_id}`)) return;
+  if (!(await claimGlobalOnce(`msg:${chatId}:${msg.message_id}`))) return;
 
-  db(`users/${userId}`, "PUT", {
-    id: userId,
-    username: msg.from.username || "",
-    firstName: msg.from.first_name || ""
-  }).catch(e => console.error("User record error:", e.message));
+  recordUserProfile(msg.from, false).catch(e => console.error("User record error:", e.message));
 
   if (msg.web_app_data && msg.web_app_data.data) {
     try {
@@ -812,6 +894,7 @@ bot.on("message", async msg => {
 
 bot.on("callback_query", async q => {
   if (isDuplicate(`cb:${q.id}`)) return;
+  if (!(await claimGlobalOnce(`cb:${q.id}`))) return;
   const chatId = q.message.chat.id, userId = q.from.id, data = q.data || "";
   try {
     if (data === "cancel_action") {
@@ -929,6 +1012,23 @@ bot.on("callback_query", async q => {
   } finally {
     bot.answerCallbackQuery(q.id).catch(() => {});
   }
+});
+
+
+bot.onText(/^\/users$/, async msg => {
+  if (!(await isOwner(msg.from.id))) {
+    return bot.sendMessage(msg.chat.id, toFont("Owner access only."));
+  }
+  const users = await getData("users");
+  const list = Object.values(users).filter(Boolean).sort((a, b) => (b.lastSeenAt || 0) - (a.lastSeenAt || 0));
+  if (!list.length) return bot.sendMessage(msg.chat.id, toFont("No users recorded yet."));
+  const lines = list.slice(0, 20).map((u, i) => {
+    const fullName = [u.firstName, u.lastName].filter(Boolean).join(" ") || "User";
+    const uname = u.username ? `@${u.username}` : "no username";
+    const cnt = Number(u.filesReceived || 0);
+    return `${i + 1}. ${safeName(fullName)} (${uname}) — ID: ${u.id} | Files: ${cnt}`;
+  });
+  await bot.sendMessage(msg.chat.id, `👥 ${toFont("Users & File Claims")}:\n` + lines.join("\n"));
 });
 
 bot.on("polling_error", e => console.error("Telegram polling error:", e.message));
