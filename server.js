@@ -155,9 +155,22 @@ async function getChannel() {
   const saved = String(cfg.updatesChannel || "").trim();
   return saved || ENV_CHANNEL;
 }
-async function isAdmin(id) {
+async function isOwner(id) {
   const adminId = await getAdminId();
   return adminId !== "" && adminId === String(id);
+}
+async function isSubAdmin(id) {
+  const val = await db(`subAdmins/${String(id)}`);
+  return Boolean(val && val.active);
+}
+async function isAdmin(id) {
+  if (await isOwner(id)) return true;
+  return await isSubAdmin(id);
+}
+async function getRole(id) {
+  if (await isOwner(id)) return "owner";
+  if (await isSubAdmin(id)) return "subadmin";
+  return "user";
 }
 async function claimFirstAdmin(id) {
   const current = await db("botConfig/adminId");
@@ -195,6 +208,15 @@ const adminReplyKeyboard = {
     [{ text: BTN_SET_CHANNEL }, { text: BTN_UPDATES }],
     [{ text: BTN_ACCOUNT }, { text: BTN_ABOUT }],
     [{ text: BTN_HELP }]
+  ],
+  resize_keyboard: true
+};
+
+const subAdminReplyKeyboard = {
+  keyboard: [
+    [{ text: BTN_UPLOAD }, { text: BTN_ADD_URL }],
+    [{ text: BTN_MANAGE }, { text: BTN_BROWSE }],
+    [{ text: BTN_SEARCH }, { text: BTN_ACCOUNT }]
   ],
   resize_keyboard: true
 };
@@ -240,31 +262,35 @@ async function sendWelcomeCard(chatId, msgFrom) {
 }
 
 async function sendMainMenu(chatId, fromId, msgFrom, showAdminActive = false) {
-  const admin = await isAdmin(fromId);
-  if (!admin) {
+  const role = await getRole(fromId);
+  if (role === "user") {
     await bot.sendMessage(chatId, toFont("Ln File Store"), {
       reply_markup: { remove_keyboard: true }
     });
     await sendWelcomeCard(chatId, msgFrom);
     return;
   }
+  if (role === "subadmin") {
+    const subText = `🛡 ${toFont("File Manager Panel")}\n${toFont("You can upload/add files, set passwords, expiry, rename, link, and delete files.")}`;
+    await bot.sendMessage(chatId, subText, { reply_markup: subAdminReplyKeyboard });
+    if (MINI_APP_URL) {
+      await bot.sendMessage(chatId, `📱 ${toFont("Mini App")}`, {
+        reply_markup: { inline_keyboard: [[{ text: `🚀 ${toFont("Open App")}`, web_app: { url: MINI_APP_URL } }]] }
+      });
+    }
+    return;
+  }
   const text = showAdminActive
     ? `✅ ${toFont("Admin access is active for this account.")}\n\n${toFont("Welcome to")} ${toFont("Ln File Store")} ${toFont("Admin Panel")}.`
     : `${toFont("Welcome to")} ${toFont("Ln File Store")} ${toFont("Admin Panel")}.`;
-  const adminOpts = { reply_markup: adminReplyKeyboard };
+  await bot.sendMessage(chatId, text, { reply_markup: adminReplyKeyboard });
   if (MINI_APP_URL) {
-    adminOpts.reply_markup = {
-      inline_keyboard: [[{ text: `🚀 ${toFont("Open App")}`, web_app: { url: MINI_APP_URL } }]]
-    };
-    await bot.sendMessage(chatId, text, { reply_markup: adminReplyKeyboard });
     await bot.sendMessage(chatId, `📱 ${toFont("Mini App")}`, {
       reply_markup: {
         inline_keyboard: [[{ text: `🚀 ${toFont("Open App")}`, web_app: { url: MINI_APP_URL } }]]
       }
     });
-    return;
   }
-  await bot.sendMessage(chatId, text, adminOpts);
 }
 
 async function addFile(data) {
@@ -435,10 +461,58 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
 
 bot.onText(/^\/admin$/, async msg => {
   sessions.delete(msg.from.id);
-  if (await isAdmin(msg.from.id)) {
+  const role = await getRole(msg.from.id);
+  if (role === "owner") {
     return bot.sendMessage(msg.chat.id, `🛠 ${toFont("Admin Panel is active in your keyboard.")}`, { reply_markup: adminReplyKeyboard });
   }
+  if (role === "subadmin") {
+    return bot.sendMessage(msg.chat.id, `🛡 ${toFont("File Manager Panel is active.")}`, { reply_markup: subAdminReplyKeyboard });
+  }
   bot.sendMessage(msg.chat.id, toFont("Admin access only."));
+});
+
+bot.onText(/^\/addadmin(?:\s+(\d+))?$/, async (msg, match) => {
+  if (!(await isOwner(msg.from.id))) {
+    return bot.sendMessage(msg.chat.id, toFont("Owner access only."));
+  }
+  const targetId = match && match[1];
+  if (!targetId) {
+    return bot.sendMessage(msg.chat.id, `${toFont("Usage")}: /addadmin <telegram_user_id>`);
+  }
+  await db(`subAdmins/${targetId}`, "PUT", {
+    id: String(targetId),
+    active: true,
+    addedBy: String(msg.from.id),
+    addedAt: Date.now()
+  });
+  await bot.sendMessage(msg.chat.id, `✅ ${toFont("File Manager added")}: ${targetId}`);
+  bot.sendMessage(targetId, `🛡 ${toFont("You have been granted File Manager access (upload, lock/password, manage files only).")}`).catch(() => {});
+});
+
+bot.onText(/^\/removeadmin(?:\s+(\d+))?$/, async (msg, match) => {
+  if (!(await isOwner(msg.from.id))) {
+    return bot.sendMessage(msg.chat.id, toFont("Owner access only."));
+  }
+  const targetId = match && match[1];
+  if (!targetId) {
+    return bot.sendMessage(msg.chat.id, `${toFont("Usage")}: /removeadmin <telegram_user_id>`);
+  }
+  await db(`subAdmins/${targetId}`, "DELETE");
+  await bot.sendMessage(msg.chat.id, `🗑 ${toFont("File Manager removed")}: ${targetId}`);
+});
+
+bot.onText(/^\/admins$/, async msg => {
+  if (!(await isOwner(msg.from.id))) {
+    return bot.sendMessage(msg.chat.id, toFont("Owner access only."));
+  }
+  const subs = await getData("subAdmins");
+  const activeIds = Object.entries(subs).filter(([, v]) => v && v.active).map(([k]) => k);
+  if (!activeIds.length) {
+    return bot.sendMessage(msg.chat.id, toFont("No File Managers added yet."));
+  }
+  await bot.sendMessage(msg.chat.id, `🛡 ${toFont("File Managers")} (file & password only):
+` + activeIds.join("
+"));
 });
 
 bot.on("message", async msg => {
@@ -519,7 +593,7 @@ bot.on("message", async msg => {
         : bot.sendMessage(chatId, toFont("No updates channel has been configured yet."));
     }
     case BTN_SET_CHANNEL: {
-      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, toFont("Admin access only."));
+      if (!(await isOwner(userId))) return bot.sendMessage(chatId, toFont("Owner access only. File Managers cannot change channel."));
       const current = await getChannel();
       sessions.set(userId, { action: "set_channel" });
       return bot.sendMessage(
@@ -566,7 +640,7 @@ bot.on("message", async msg => {
       );
     }
     case BTN_STATS: {
-      if (!(await isAdmin(userId))) return bot.sendMessage(chatId, toFont("Admin access only."));
+      if (!(await isOwner(userId))) return bot.sendMessage(chatId, toFont("Owner access only."));
       const [files, users] = await Promise.all([getFiles(), getData("users")]);
       const vals = Object.values(files).filter(Boolean);
       const lockedCount = vals.filter(f => f.locked).length;
@@ -635,7 +709,7 @@ bot.on("message", async msg => {
       );
     }
     if (session.action === "set_channel") {
-      if (!(await isAdmin(userId))) {
+      if (!(await isOwner(userId))) {
         sessions.delete(userId);
         return bot.sendMessage(chatId, toFont("Admin access only."));
       }
@@ -704,7 +778,8 @@ bot.on("message", async msg => {
       const reply = link
         ? `✅ ${toFont("File saved successfully!")}\n\n📄 ${toFont(pending.name)}\n🔗 ${toFont("Share Link")}:\n${link}`
         : `✅ ${toFont("File saved successfully!")}\n\n${toFont("ID")}: ${id}`;
-      return bot.sendMessage(chatId, reply, { reply_markup: adminReplyKeyboard });
+      const kb = (await isOwner(userId)) ? adminReplyKeyboard : subAdminReplyKeyboard;
+      return bot.sendMessage(chatId, reply, { reply_markup: kb });
     }
     if (session.action === "url_input") {
       const parts = text.split(/\n/);
@@ -719,7 +794,8 @@ bot.on("message", async msg => {
       const reply = link
         ? `✅ ${toFont("File URL saved!")}\n\n📄 ${toFont(name)}\n🔗 ${toFont("Share Link")}:\n${link}`
         : `✅ ${toFont("File URL saved!")}\n\n${toFont("ID")}: ${id}`;
-      return bot.sendMessage(chatId, reply, { reply_markup: adminReplyKeyboard });
+      const kb = (await isOwner(userId)) ? adminReplyKeyboard : subAdminReplyKeyboard;
+      return bot.sendMessage(chatId, reply, { reply_markup: kb });
     }
     if (session.action === "search") {
       sessions.delete(userId);
@@ -728,7 +804,8 @@ bot.on("message", async msg => {
     if (session.action === "rename") {
       await db(`files/${session.fileId}/name`, "PUT", safeName(text));
       sessions.delete(userId);
-      return bot.sendMessage(chatId, toFont("File name updated."), { reply_markup: adminReplyKeyboard });
+      const kb = (await isOwner(userId)) ? adminReplyKeyboard : subAdminReplyKeyboard;
+      return bot.sendMessage(chatId, toFont("File name updated."), { reply_markup: kb });
     }
   }
 });
