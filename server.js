@@ -6,7 +6,11 @@ const TelegramBot = require("node-telegram-bot-api");
 const TOKEN = process.env.BOT_TOKEN;
 const DB = (process.env.FIREBASE_DATABASE_URL || "").replace(/\/+$/, "");
 const ENV_CHANNEL = (process.env.UPDATES_CHANNEL || "").trim();
-const MINI_APP_URL = (process.env.MINI_APP_URL || "").trim();
+const RAW_MINI_APP_URL = (process.env.MINI_APP_URL || "").trim();
+const FALLBACK_APP_URL = (process.env.RENDER_EXTERNAL_URL || process.env.SELF_PING_URL || "").replace(/\/+$/, "");
+const MINI_APP_URL = /^https:\/\//i.test(RAW_MINI_APP_URL)
+  ? RAW_MINI_APP_URL
+  : (/^https:\/\//i.test(FALLBACK_APP_URL) ? FALLBACK_APP_URL : "");
 const PORT = process.env.PORT || 3000;
 const KEEP_ALIVE_URL = (process.env.SELF_PING_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
 let BOT_USERNAME = (process.env.BOT_USERNAME || "").replace(/^@/, "").trim();
@@ -247,9 +251,20 @@ async function sendMainMenu(chatId, fromId, msgFrom, showAdminActive = false) {
   const text = showAdminActive
     ? `✅ ${toFont("Admin access is active for this account.")}\n\n${toFont("Welcome to")} ${toFont("Ln File Store")} ${toFont("Admin Panel")}.`
     : `${toFont("Welcome to")} ${toFont("Ln File Store")} ${toFont("Admin Panel")}.`;
-  await bot.sendMessage(chatId, text, {
-    reply_markup: adminReplyKeyboard
-  });
+  const adminOpts = { reply_markup: adminReplyKeyboard };
+  if (MINI_APP_URL) {
+    adminOpts.reply_markup = {
+      inline_keyboard: [[{ text: `🚀 ${toFont("Open App")}`, web_app: { url: MINI_APP_URL } }]]
+    };
+    await bot.sendMessage(chatId, text, { reply_markup: adminReplyKeyboard });
+    await bot.sendMessage(chatId, `📱 ${toFont("Mini App")}`, {
+      reply_markup: {
+        inline_keyboard: [[{ text: `🚀 ${toFont("Open App")}`, web_app: { url: MINI_APP_URL } }]]
+      }
+    });
+    return;
+  }
+  await bot.sendMessage(chatId, text, adminOpts);
 }
 
 async function addFile(data) {
@@ -354,12 +369,20 @@ async function forwardSupportToAdmin(msg) {
   await bot.sendMessage(msg.chat.id, `✅ ${toFont("Your message has been sent directly to Admin.")}`);
 }
 
+const lastStartAt = new Map();
+
 bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
-  const key = `start:${msg.chat.id}:${msg.message_id}`;
+  const chatId = msg.chat.id;
+  const userId = msg.from && msg.from.id;
+  if (!userId) return;
+  const payload = (match && match[1] ? match[1].trim() : "");
+  const now = Date.now();
+  const prevStart = lastStartAt.get(`${chatId}:${userId}:${payload}`) || 0;
+  if (now - prevStart < 2500) return;
+  lastStartAt.set(`${chatId}:${userId}:${payload}`, now);
+
+  const key = `start:${chatId}:${msg.message_id}`;
   await runExclusive(key, async () => {
-    const chatId = msg.chat.id;
-    const userId = msg.from.id;
-    const payload = (match && match[1] ? match[1].trim() : "");
     sessions.delete(userId);
 
     try {
@@ -375,7 +398,7 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
         const token = payload.slice(3);
         const ticket = await db(`unlockTickets/${token}`);
         if (!ticket || !ticket.fileId) {
-          return bot.sendMessage(chatId, toFont("Invalid or expired unlock request."));
+          return bot.sendMessage(chatId, toFont("Invalid or expired unlock request. Re-enter password in Mini App."));
         }
         if (ticket.userId && String(ticket.userId) !== String(userId)) {
           return bot.sendMessage(chatId, toFont("This unlock link belongs to another account."));
@@ -852,4 +875,4 @@ setInterval(async () => {
     }
   } catch (_) {}
 }, 15000);
-console.log("Telegram bot started.");
+console.log("Telegram bot started. MINI_APP_URL:", MINI_APP_URL || "(not set)");
