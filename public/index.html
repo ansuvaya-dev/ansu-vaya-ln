@@ -750,13 +750,12 @@
       <div class="glass-card section-box" id="syncAccountCard">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
           <div class="section-title" style="margin:0;">Sync Bot Account</div>
-          <span id="syncBadge" class="meta-badge">Not Synced</span>
+          <span id="syncBadge" class="meta-badge">Not Checked</span>
         </div>
-        <p class="section-desc">Your Telegram ID is set automatically. Add your username to sync your bot messages and auto-deliver files directly to your DM.</p>
+        <p class="section-desc">Enter your Telegram username and tap Done Check. If you messaged the bot, a popup appears and your code auto-delivers the file.</p>
         <div style="display:grid;grid-template-columns:1fr;gap:10px;">
-          <input id="syncIdInput" class="glass-input" type="text" readonly placeholder="Telegram ID">
           <input id="syncUsernameInput" class="glass-input" type="text" placeholder="@username (e.g. ansuvaya)" autocomplete="off">
-          <button id="saveSyncBtn" class="glass-btn" type="button">Save &amp; Sync With Bot</button>
+          <button id="saveSyncBtn" class="glass-btn" type="button">Done Check</button>
         </div>
         <div id="syncStatusMsg" class="status-msg"></div>
         <div id="syncLastMsgBox" class="guide-step" style="margin-top:12px;margin-bottom:0;display:none;">
@@ -764,6 +763,16 @@
           <div id="syncLastMsgText" style="font-weight:700;word-break:break-word;"></div>
           <div id="syncLastMsgTime" class="history-meta"></div>
         </div>
+      </div>
+
+      <div class="glass-card section-box" id="codeDeliverCard">
+        <div class="section-title">Deliver File By Code</div>
+        <p class="section-desc">Enter your file password code to auto-send the file to your synced username's bot DM.</p>
+        <div style="display:grid;grid-template-columns:1fr;gap:10px;">
+          <input id="deliverCodeInput" class="glass-input" type="text" placeholder="Enter file code / password" autocomplete="off">
+          <button id="deliverCodeBtn" class="glass-btn" type="button">Auto-Deliver To Bot</button>
+        </div>
+        <div id="deliverCodeStatus" class="status-msg"></div>
       </div>
     </section>
 
@@ -1445,8 +1454,7 @@
         });
       });
 
-      // Account Sync (ID pre-filled + Username sync with bot messages)
-      const syncIdInput = document.getElementById("syncIdInput");
+      // Account Sync (Username-only Done Check + Popup + Auto-Deliver by Code)
       const syncUsernameInput = document.getElementById("syncUsernameInput");
       const saveSyncBtn = document.getElementById("saveSyncBtn");
       const syncBadge = document.getElementById("syncBadge");
@@ -1455,22 +1463,50 @@
       const syncLastMsgText = document.getElementById("syncLastMsgText");
       const syncLastMsgTime = document.getElementById("syncLastMsgTime");
 
-      if (syncIdInput) syncIdInput.value = String(activeUser.id);
+      const syncPopupModal = document.getElementById("syncPopupModal");
+      const syncPopupIcon = document.getElementById("syncPopupIcon");
+      const syncPopupTitle = document.getElementById("syncPopupTitle");
+      const syncPopupDesc = document.getElementById("syncPopupDesc");
+      const syncPopupMsgBox = document.getElementById("syncPopupMsgBox");
+      const syncPopupMsgText = document.getElementById("syncPopupMsgText");
+      const closeSyncPopupBtn = document.getElementById("closeSyncPopupBtn");
+
+      const deliverCodeInput = document.getElementById("deliverCodeInput");
+      const deliverCodeBtn = document.getElementById("deliverCodeBtn");
+      const deliverCodeStatus = document.getElementById("deliverCodeStatus");
+
       const savedUnameKey = "ln_sync_uname_" + activeUser.id;
-      const initialUname = activeUser.username || localStorage.getItem(savedUnameKey) || "";
-      if (syncUsernameInput && initialUname) syncUsernameInput.value = "@" + initialUname.replace(/^@+/, "");
+      const initialUname = localStorage.getItem(savedUnameKey) || activeUser.username || "";
+      if (syncUsernameInput && initialUname) {
+        syncUsernameInput.value = "@" + initialUname.replace(/^@+/, "");
+      }
+
+      if (closeSyncPopupBtn && syncPopupModal) {
+        closeSyncPopupBtn.addEventListener("click", () => syncPopupModal.classList.remove("show"));
+      }
+
+      function openSyncPopup(ok, title, desc, msgText) {
+        if (!syncPopupModal) return;
+        syncPopupIcon.textContent = ok ? "✅" : "⚠️";
+        syncPopupTitle.textContent = title;
+        syncPopupDesc.textContent = desc;
+        if (msgText) {
+          syncPopupMsgBox.style.display = "block";
+          syncPopupMsgText.textContent = msgText;
+        } else {
+          syncPopupMsgBox.style.display = "none";
+        }
+        syncPopupModal.classList.add("show");
+      }
 
       function renderSyncData(data) {
         if (!data) return;
-        if (data.username && syncUsernameInput && !syncUsernameInput.value) {
-          syncUsernameInput.value = "@" + data.username.replace(/^@+/, "");
-        }
         if (data.hasMessagedBot) {
           syncBadge.textContent = "Bot Synced";
           syncBadge.style.borderColor = "rgba(94, 234, 212, 0.55)";
           syncBadge.style.color = "var(--ok)";
         } else {
-          syncBadge.textContent = "No Bot Msg Yet";
+          syncBadge.textContent = "No Bot Msg";
         }
         if (data.lastBotMsg) {
           syncLastMsgBox.style.display = "block";
@@ -1483,22 +1519,6 @@
         }
       }
 
-      async function checkSyncStatus() {
-        try {
-          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-          const tid = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
-          const r = await fetch("/api/sync-status?id=" + encodeURIComponent(activeUser.id), {
-            cache: "no-store",
-            signal: ctrl ? ctrl.signal : undefined
-          });
-          if (tid) clearTimeout(tid);
-          if (r.ok) {
-            const d = await r.json();
-            renderSyncData(d);
-          }
-        } catch (_) {}
-      }
-
       if (saveSyncBtn) {
         saveSyncBtn.addEventListener("click", async () => {
           const uname = (syncUsernameInput.value || "").trim().replace(/^@+/, "");
@@ -1506,46 +1526,82 @@
             showStatus(syncStatusMsg, "err", "Please enter your Telegram username.");
             return;
           }
-          showStatus(syncStatusMsg, "ok", "Syncing with bot...");
+          showStatus(syncStatusMsg, "ok", "Checking with bot...");
           try {
-            const r = await fetch("/api/sync-account", {
+            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const tid = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
+            const r = await fetch("/api/check-username", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ userId: activeUser.id, username: uname })
+              body: JSON.stringify({ username: uname }),
+              signal: ctrl ? ctrl.signal : undefined
             });
+            if (tid) clearTimeout(tid);
             const d = await r.json();
-            if (!r.ok || !d.ok) throw new Error(d.error || "Sync failed");
+            if (!r.ok || !d.ok) throw new Error(d.error || "Check failed");
             localStorage.setItem(savedUnameKey, uname);
             renderSyncData(d);
-            showStatus(
-              syncStatusMsg,
-              "ok",
-              d.hasMessagedBot
-                ? "Account synced! Files will auto-deliver to your bot chat."
-                : "Username saved! Send any message to the bot to activate auto-delivery."
-            );
-            showToast("Account synced");
+            if (d.hasMessagedBot) {
+              showStatus(syncStatusMsg, "ok", "@" + uname + " synced! Bot message found.");
+              openSyncPopup(true, "Synced With Bot", "@" + uname + " has messaged the bot. Ready for auto file delivery.", d.lastBotMsg || "");
+            } else {
+              showStatus(syncStatusMsg, "err", "No bot message found for @" + uname + ".");
+              openSyncPopup(false, "No Bot Message Yet", "Please send any message to the bot from @" + uname + ", then tap Done Check again.", "");
+            }
           } catch (e) {
-            showStatus(syncStatusMsg, "err", e.message || "Could not sync right now.");
+            showStatus(syncStatusMsg, "err", e.message || "Could not check right now.");
           }
         });
       }
 
-      let syncLoadedOnce = false;
-      async function ensureSyncLoaded() {
-        if (syncLoadedOnce) return;
-        syncLoadedOnce = true;
-        await checkSyncStatus();
+      if (deliverCodeBtn) {
+        deliverCodeBtn.addEventListener("click", async () => {
+          const uname = (syncUsernameInput.value || localStorage.getItem(savedUnameKey) || "").trim().replace(/^@+/, "");
+          const code = (deliverCodeInput.value || "").trim();
+          if (!uname) {
+            showStatus(deliverCodeStatus, "err", "Enter your @username and tap Done Check first.");
+            return;
+          }
+          if (!code) {
+            showStatus(deliverCodeStatus, "err", "Enter your file code / password.");
+            return;
+          }
+          showStatus(deliverCodeStatus, "ok", "Delivering to @" + uname + "...");
+          try {
+            const r = await fetch("/api/deliver-by-username", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ username: uname, password: code })
+            });
+            const d = await r.json();
+            if (!r.ok || !d.ok) throw new Error(d.error || "Delivery failed");
+            showStatus(deliverCodeStatus, "ok", "File auto-delivered to @" + uname + "'s Bot DM!");
+            openSyncPopup(true, "File Delivered", "Sent "" + (d.fileName || "File") + "" to @" + uname + "'s Bot DM.", "");
+            showToast("File sent to Bot DM!");
+          } catch (e) {
+            showStatus(deliverCodeStatus, "err", e.message || "Delivery failed.");
+          }
+        });
       }
-      navButtons.forEach((btn) => {
-        if (btn.dataset.tab === "sync") {
-          btn.addEventListener("click", () => { ensureSyncLoaded(); });
-        }
-      });
+
       loadUserIdentity();
 
     })();
   </script>
+
+  <!-- Sync Check Popup Modal -->
+  <div id="syncPopupModal" class="status-modal" role="dialog" aria-modal="true">
+    <div class="glass-card section-box" style="width:min(100%, 400px); text-align:center;">
+      <div id="syncPopupIcon" style="font-size:38px;margin-bottom:8px;">✅</div>
+      <div id="syncPopupTitle" class="section-title">Bot Sync Status</div>
+      <p id="syncPopupDesc" class="section-desc">Checking...</p>
+      <div id="syncPopupMsgBox" class="guide-step" style="text-align:left;display:none;">
+        <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">BOT MESSAGE</div>
+        <div id="syncPopupMsgText" style="font-weight:700;word-break:break-word;"></div>
+      </div>
+      <button id="closeSyncPopupBtn" class="glass-btn" type="button">OK</button>
+    </div>
+  </div>
 
   <!-- Status Modal (from previous status page) -->
   <div id="statusModal" class="status-modal" role="dialog" aria-modal="true">
