@@ -510,9 +510,7 @@ bot.onText(/^\/admins$/, async msg => {
   if (!activeIds.length) {
     return bot.sendMessage(msg.chat.id, toFont("No File Managers added yet."));
   }
-  await bot.sendMessage(msg.chat.id, `🛡 ${toFont("File Managers")} (file & password only):
-` + activeIds.join("
-"));
+  await bot.sendMessage(msg.chat.id, `🛡 ${toFont("File Managers")} (file & password only):\n` + activeIds.join("\n"));
 });
 
 bot.on("message", async msg => {
