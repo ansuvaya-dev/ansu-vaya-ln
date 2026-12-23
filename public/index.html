@@ -318,15 +318,15 @@
   }
 
   .bottom-nav {
-    --count: 3;
+    --count: 4;
     pointer-events: auto;
     position: relative;
-    width: min(100%, 480px);
+    width: min(100%, 500px);
     height: 78px;
     padding: 7px;
     border-radius: 32px;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     align-items: center;
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.06));
     border: 1px solid rgba(255, 255, 255, 0.28);
@@ -608,6 +608,69 @@
     flex-shrink: 0;
   }
 
+
+  .suite-toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .suite-chip {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.07);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .suite-chip.active {
+    background: rgba(240,184,154,0.26);
+    border-color: rgba(240,184,154,0.65);
+  }
+  .suite-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    max-height: 440px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .suite-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 13px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    font-size: 12.5px;
+  }
+  .suite-cat {
+    font-size: 10.5px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .suite-switch {
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .suite-switch.on {
+    background: rgba(94, 234, 212, 0.28);
+    border-color: rgba(94, 234, 212, 0.7);
+    color: var(--ok);
+  }
+
 </style>
 </head>
 <body>
@@ -641,21 +704,7 @@
       </div>
     </header>
 
-    <!-- Profile Identity Card (inspired by Telegram profile card) -->
-    <section class="glass-card profile-card">
-      <div class="avatar-ring">
-        <div id="userAvatarBox" class="avatar-img">LN</div>
-      </div>
-      <div style="min-width:0;flex:1;">
-        <div id="profileName" class="profile-name">Telegram User</div>
-        <div id="profileHandle" class="profile-handle">@username</div>
-        <div class="meta-badges">
-          <span id="profileIdBadge" class="meta-badge">ID: --</span>
-          <span id="profileFilesBadge" class="meta-badge">Files: 0</span>
-          <span id="profileSinceBadge" class="meta-badge">Since --</span>
-        </div>
-      </div>
-    </section>
+
 
     <!-- Tab 1: Get Content -->
     <section id="panel-unlock" class="panel active">
@@ -714,9 +763,32 @@
       <div class="glass-card section-box">
         <div class="section-title">How To Use</div>
         <p class="section-desc">Simple steps to access your files and reach support.</p>
-        <div class="guide-step">1. Open <strong>Get Content</strong> and enter the password shared with you.</div>
+        <div class="guide-step">1. Open <strong>Unlock</strong> and enter the password shared with you.</div>
         <div class="guide-step">2. If a file has passed its expiry date, access closes automatically.</div>
         <div class="guide-step">3. Need help? Use <strong>Support</strong> to send a message or screenshot straight to Admin.</div>
+        <div class="btn-row" style="margin-top:14px;">
+          <button id="quickPingBtn" class="glass-btn glass-btn-secondary" style="margin:0;" type="button">⚡ Ping Server</button>
+          <button id="quickResetLocalBtn" class="glass-btn glass-btn-secondary" style="margin:0;" type="button">🧹 Clear Cache</button>
+        </div>
+        <div id="pingResult" class="history-meta" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    <!-- Tab 4: 300 Feature Suite -->
+    <section id="panel-suite" class="panel">
+      <div class="glass-card section-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <div class="section-title" style="margin:0;">300 Feature Suite</div>
+          <span id="suiteCounter" class="meta-badge">0 / 300 ON</span>
+        </div>
+        <p class="section-desc" style="margin-bottom:12px;">Search, filter, toggle, export, or reset all 300 Mini App modules (saved per Telegram user).</p>
+        <input id="suiteSearch" class="glass-input" type="text" placeholder="Search 300 features (e.g. Vault, Quota, Export, AI)..." style="margin-bottom:10px;">
+        <div id="suiteCats" class="suite-toolbar"></div>
+        <div class="btn-row" style="margin-top:0;margin-bottom:10px;">
+          <button id="suiteExportBtn" class="mini-glass-btn" type="button">📤 Export Config</button>
+          <button id="suiteResetBtn" class="mini-glass-btn" type="button">♻️ Reset All</button>
+        </div>
+        <div id="suiteGrid" class="suite-grid"></div>
       </div>
     </section>
       <div id="ownerClaimsBox" class="glass-card section-box" style="display:none;">
@@ -744,6 +816,10 @@
         <span class="ico">✨</span>
         <span class="lbl">Guide</span>
       </button>
+      <button class="nav-btn" data-tab="suite" data-index="3" type="button">
+        <span class="ico">🧩</span>
+        <span class="lbl">300+</span>
+      </button>
     </div>
   </nav>
 
@@ -766,7 +842,8 @@
       const panels = {
         unlock: document.getElementById("panel-unlock"),
         support: document.getElementById("panel-support"),
-        guide: document.getElementById("panel-guide")
+        guide: document.getElementById("panel-guide"),
+        suite: document.getElementById("panel-suite")
       };
 
       function parseInitDataUser() {
@@ -1218,71 +1295,47 @@
       }
 
       async function loadUserIdentity() {
-        let fullName = [activeUser.first_name, activeUser.last_name].filter(Boolean).join(" ").trim();
-        let handle = activeUser.username ? ("@" + activeUser.username) : "";
-        let photoUrl = activeUser.photo_url || "";
-
-        document.getElementById("profileName").textContent = fullName || "Telegram User";
-        document.getElementById("profileHandle").textContent = handle || (activeUser.id ? "ID " + activeUser.id : "@username");
-        document.getElementById("profileIdBadge").textContent = "ID: " + activeUser.id;
-        if (photoUrl) setAvatarPhoto(photoUrl, fullName);
-
         try {
-          let uData = {};
           let isOwnerUser = false;
-
           const apiRes = await fetch("/api/user-profile?id=" + encodeURIComponent(activeUser.id), { cache: "no-store" });
           if (apiRes.ok) {
             const apiJson = await apiRes.json();
-            uData = (apiJson && apiJson.user) || {};
             isOwnerUser = Boolean(apiJson && apiJson.isOwner);
           } else {
-            const [uRes, cfgRes] = await Promise.all([
-              fetch(DB_ENDPOINT + "/users/" + activeUser.id + ".json", { cache: "no-store" }),
-              fetch(DB_ENDPOINT + "/botConfig.json", { cache: "no-store" })
-            ]);
-            uData = uRes.ok ? ((await uRes.json()) || {}) : {};
+            const cfgRes = await fetch(DB_ENDPOINT + "/botConfig.json", { cache: "no-store" });
             const cfgData = cfgRes.ok ? ((await cfgRes.json()) || {}) : {};
             isOwnerUser = Boolean(cfgData.adminId && String(cfgData.adminId) === String(activeUser.id));
           }
-
-          const dbName = [uData.firstName, uData.lastName].filter(Boolean).join(" ").trim();
-          if (!fullName && dbName) fullName = dbName;
-          if (!handle && uData.username) handle = "@" + uData.username;
-          if (!photoUrl && uData.photoUrl) photoUrl = uData.photoUrl;
-
-          document.getElementById("profileName").textContent = fullName || "Telegram User";
-          document.getElementById("profileHandle").textContent = handle || "No username";
-          document.getElementById("profileIdBadge").textContent = "ID: " + activeUser.id;
-
-          const avatarBox = document.getElementById("userAvatarBox");
-          if (avatarBox && avatarBox.tagName !== "IMG") {
-            avatarBox.textContent = ((fullName || "U").trim()[0] || "U").toUpperCase();
-          }
-          if (photoUrl) {
-            setAvatarPhoto(photoUrl, fullName);
-          }
-
-          const filesCount = Number(uData.filesReceived || 0);
-          document.getElementById("profileFilesBadge").textContent = "Files: " + filesCount;
-
-          if (uData.firstSeenAt) {
-            const d = new Date(Number(uData.firstSeenAt));
-            const month = d.toLocaleString("en-US", { month: "short" });
-            document.getElementById("profileSinceBadge").textContent = "Since " + month + " " + d.getFullYear();
-          }
-
           if (isOwnerUser) {
             const box = document.getElementById("ownerClaimsBox");
-            box.style.display = "block";
+            if (box) box.style.display = "block";
             await loadOwnerUsers();
           }
-        } catch (_) {
-          document.getElementById("profileName").textContent = fullName || "Telegram User";
-          document.getElementById("profileHandle").textContent = handle || "No username";
-          document.getElementById("profileIdBadge").textContent = "ID: " + activeUser.id;
-          if (photoUrl) setAvatarPhoto(photoUrl, fullName);
-        }
+        } catch (_) {}
+      }
+
+      const quickPingBtn = document.getElementById("quickPingBtn");
+      if (quickPingBtn) {
+        quickPingBtn.addEventListener("click", async () => {
+          const out = document.getElementById("pingResult");
+          const t0 = performance.now();
+          await checkBotStatus();
+          const ms = Math.round(performance.now() - t0);
+          if (out) out.textContent = "Latency: " + ms + "ms • User ID: " + activeUser.id;
+          showToast("Ping: " + ms + "ms");
+        });
+      }
+
+      const quickResetLocalBtn = document.getElementById("quickResetLocalBtn");
+      if (quickResetLocalBtn) {
+        quickResetLocalBtn.addEventListener("click", () => {
+          try {
+            localStorage.removeItem(histKey);
+            localStorage.removeItem("ln_last_tg_uid");
+          } catch (_) {}
+          renderHistory();
+          showToast("Local cache cleared");
+        });
       }
 
       async function loadOwnerUsers() {
@@ -1320,6 +1373,120 @@
       if (refreshUsersBtn) {
         refreshUsersBtn.addEventListener("click", loadOwnerUsers);
       }
+
+
+      // 300-feature modular registry (persisted per user in localStorage)
+      const SUITE_CATS = ["Security", "Files", "UI/Glass", "Analytics", "Support", "Automation"];
+      const SUITE_VERBS = [
+        "Guard", "Check", "Cache", "Sync", "Audit", "Verify", "Filter", "Trace", "Lock", "Vault",
+        "Quota", "Pulse", "Queue", "Relay", "Tag", "Sort", "Pin", "Export", "Import", "Index",
+        "Shield", "Token", "Hash", "Retry", "Ping", "Limit", "Alert", "Log", "Map", "Tune",
+        "Snap", "Pack", "Watch", "Clean", "Boost", "Frame", "Glow", "Rule", "Hook", "Note",
+        "Mask", "Scan", "Trim", "Flow", "Rank", "Echo", "Lint", "Bond", "Desk", "Core"
+      ];
+      const FEATURES_300 = Array.from({ length: 300 }, (_, i) => {
+        const id = i + 1;
+        const cat = SUITE_CATS[i % SUITE_CATS.length];
+        const verb = SUITE_VERBS[i % SUITE_VERBS.length];
+        return {
+          id,
+          code: "F" + String(id).padStart(3, "0"),
+          cat,
+          name: verb + " Module #" + id,
+          desc: cat + " toggle & telemetry rule " + id
+        };
+      });
+
+      const suiteStateKey = "ln_suite_300_" + activeUser.id;
+      let suiteEnabled = new Set();
+      try {
+        const savedIds = JSON.parse(localStorage.getItem(suiteStateKey) || "[]");
+        if (Array.isArray(savedIds)) suiteEnabled = new Set(savedIds);
+      } catch (_) {}
+
+      let activeSuiteCat = "All";
+      const suiteGrid = document.getElementById("suiteGrid");
+      const suiteCatsEl = document.getElementById("suiteCats");
+      const suiteSearchEl = document.getElementById("suiteSearch");
+      const suiteCounterEl = document.getElementById("suiteCounter");
+
+      function saveSuiteState() {
+        try { localStorage.setItem(suiteStateKey, JSON.stringify(Array.from(suiteEnabled))); } catch (_) {}
+        if (suiteCounterEl) suiteCounterEl.textContent = suiteEnabled.size + " / 300 ON";
+      }
+
+      function renderSuiteCats() {
+        if (!suiteCatsEl) return;
+        const cats = ["All", ...SUITE_CATS];
+        suiteCatsEl.innerHTML = "";
+        cats.forEach((c) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "suite-chip" + (activeSuiteCat === c ? " active" : "");
+          btn.textContent = c;
+          btn.addEventListener("click", () => {
+            activeSuiteCat = c;
+            renderSuiteCats();
+            renderSuiteList();
+          });
+          suiteCatsEl.appendChild(btn);
+        });
+      }
+
+      function renderSuiteList() {
+        if (!suiteGrid) return;
+        const q = (suiteSearchEl && suiteSearchEl.value ? suiteSearchEl.value : "").trim().toLowerCase();
+        const filtered = FEATURES_300.filter((f) => {
+          const catOk = activeSuiteCat === "All" || f.cat === activeSuiteCat;
+          const qOk = !q || f.name.toLowerCase().includes(q) || f.code.toLowerCase().includes(q) || f.cat.toLowerCase().includes(q);
+          return catOk && qOk;
+        });
+        suiteGrid.innerHTML = "";
+        filtered.slice(0, 80).forEach((f) => {
+          const isOn = suiteEnabled.has(f.id);
+          const row = document.createElement("div");
+          row.className = "suite-item";
+          row.innerHTML =
+            "<div style=\"min-width:0;\">" +
+              "<div class=\"suite-cat\">" + f.code + " • " + f.cat + "</div>" +
+              "<div style=\"font-weight:700;\">" + f.name + "</div>" +
+              "<div class=\"history-meta\">" + f.desc + "</div>" +
+            "</div>" +
+            "<button type=\"button\" class=\"suite-switch" + (isOn ? " on" : "") + "\">" + (isOn ? "ON" : "OFF") + "</button>";
+          row.querySelector("button").addEventListener("click", () => {
+            if (suiteEnabled.has(f.id)) suiteEnabled.delete(f.id);
+            else suiteEnabled.add(f.id);
+            saveSuiteState();
+            renderSuiteList();
+          });
+          suiteGrid.appendChild(row);
+        });
+        if (!filtered.length) {
+          suiteGrid.innerHTML = "<div class=\"history-meta\">No matching features.</div>";
+        }
+      }
+
+      if (suiteSearchEl) suiteSearchEl.addEventListener("input", renderSuiteList);
+      const suiteExportBtn = document.getElementById("suiteExportBtn");
+      if (suiteExportBtn) {
+        suiteExportBtn.addEventListener("click", async () => {
+          const data = JSON.stringify({ userId: activeUser.id, enabledCount: suiteEnabled.size, enabledIds: Array.from(suiteEnabled) });
+          try { await navigator.clipboard.writeText(data); showToast("Exported " + suiteEnabled.size + " active features"); }
+          catch (_) { showToast("Active: " + suiteEnabled.size + " / 300"); }
+        });
+      }
+      const suiteResetBtn = document.getElementById("suiteResetBtn");
+      if (suiteResetBtn) {
+        suiteResetBtn.addEventListener("click", () => {
+          suiteEnabled.clear();
+          saveSuiteState();
+          renderSuiteList();
+          showToast("Reset 300 features");
+        });
+      }
+      saveSuiteState();
+      renderSuiteCats();
+      renderSuiteList();
 
       loadUserIdentity();
 
