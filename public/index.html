@@ -743,6 +743,24 @@
           <div id="historyList"></div>
         </div>
       </div>
+      <div class="glass-card section-box" id="syncAccountCard">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <div class="section-title" style="margin:0;">Sync Bot Account</div>
+          <span id="syncBadge" class="meta-badge">Not Synced</span>
+        </div>
+        <p class="section-desc">Your Telegram ID is set automatically. Add your username to sync your bot messages and auto-deliver files directly to your DM.</p>
+        <div style="display:grid;grid-template-columns:1fr;gap:10px;">
+          <input id="syncIdInput" class="glass-input" type="text" readonly placeholder="Telegram ID">
+          <input id="syncUsernameInput" class="glass-input" type="text" placeholder="@username (e.g. ansuvaya)" autocomplete="off">
+          <button id="saveSyncBtn" class="glass-btn" type="button">Save &amp; Sync With Bot</button>
+        </div>
+        <div id="syncStatusMsg" class="status-msg"></div>
+        <div id="syncLastMsgBox" class="guide-step" style="margin-top:12px;margin-bottom:0;display:none;">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">LATEST BOT MESSAGE</div>
+          <div id="syncLastMsgText" style="font-weight:700;word-break:break-word;"></div>
+          <div id="syncLastMsgTime" class="history-meta"></div>
+        </div>
+      </div>
     </section>
 
     <!-- Tab 2: Support (Direct relay to Admin) -->
@@ -987,6 +1005,18 @@
           startCountdown(matched.expiresAt);
 
           const dl = document.getElementById("downloadLink");
+          // Auto-deliver file directly in Telegram bot if account is synced / messaged bot
+          try {
+            const delivRes = await fetch("/api/deliver-file", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId: activeUser.id, fileId: matchedId, password: pass })
+            });
+            if (delivRes.ok) {
+              showToast("File sent directly to your Bot DM!");
+            }
+          } catch (_) {}
+
           if (botLink) {
             dl.textContent = "Open Bot To Receive File";
             dl.href = botLink;
@@ -1406,6 +1436,87 @@
         });
       });
 
+      // Account Sync (ID pre-filled + Username sync with bot messages)
+      const syncIdInput = document.getElementById("syncIdInput");
+      const syncUsernameInput = document.getElementById("syncUsernameInput");
+      const saveSyncBtn = document.getElementById("saveSyncBtn");
+      const syncBadge = document.getElementById("syncBadge");
+      const syncStatusMsg = document.getElementById("syncStatusMsg");
+      const syncLastMsgBox = document.getElementById("syncLastMsgBox");
+      const syncLastMsgText = document.getElementById("syncLastMsgText");
+      const syncLastMsgTime = document.getElementById("syncLastMsgTime");
+
+      if (syncIdInput) syncIdInput.value = String(activeUser.id);
+      const savedUnameKey = "ln_sync_uname_" + activeUser.id;
+      const initialUname = activeUser.username || localStorage.getItem(savedUnameKey) || "";
+      if (syncUsernameInput && initialUname) syncUsernameInput.value = "@" + initialUname.replace(/^@+/, "");
+
+      function renderSyncData(data) {
+        if (!data) return;
+        if (data.username && syncUsernameInput && !syncUsernameInput.value) {
+          syncUsernameInput.value = "@" + data.username.replace(/^@+/, "");
+        }
+        if (data.hasMessagedBot) {
+          syncBadge.textContent = "Bot Synced";
+          syncBadge.style.borderColor = "rgba(94, 234, 212, 0.55)";
+          syncBadge.style.color = "var(--ok)";
+        } else {
+          syncBadge.textContent = "No Bot Msg Yet";
+        }
+        if (data.lastBotMsg) {
+          syncLastMsgBox.style.display = "block";
+          syncLastMsgText.textContent = data.lastBotMsg;
+          syncLastMsgTime.textContent = data.lastBotMsgAt
+            ? "Received: " + new Date(Number(data.lastBotMsgAt)).toLocaleString()
+            : "";
+        } else {
+          syncLastMsgBox.style.display = "none";
+        }
+      }
+
+      async function checkSyncStatus() {
+        try {
+          const r = await fetch("/api/sync-status?id=" + encodeURIComponent(activeUser.id), { cache: "no-store" });
+          if (r.ok) {
+            const d = await r.json();
+            renderSyncData(d);
+          }
+        } catch (_) {}
+      }
+
+      if (saveSyncBtn) {
+        saveSyncBtn.addEventListener("click", async () => {
+          const uname = (syncUsernameInput.value || "").trim().replace(/^@+/, "");
+          if (!uname) {
+            showStatus(syncStatusMsg, "err", "Please enter your Telegram username.");
+            return;
+          }
+          showStatus(syncStatusMsg, "ok", "Syncing with bot...");
+          try {
+            const r = await fetch("/api/sync-account", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId: activeUser.id, username: uname })
+            });
+            const d = await r.json();
+            if (!r.ok || !d.ok) throw new Error(d.error || "Sync failed");
+            localStorage.setItem(savedUnameKey, uname);
+            renderSyncData(d);
+            showStatus(
+              syncStatusMsg,
+              "ok",
+              d.hasMessagedBot
+                ? "Account synced! Files will auto-deliver to your bot chat."
+                : "Username saved! Send any message to the bot to activate auto-delivery."
+            );
+            showToast("Account synced");
+          } catch (e) {
+            showStatus(syncStatusMsg, "err", e.message || "Could not sync right now.");
+          }
+        });
+      }
+
+      checkSyncStatus();
       loadUserIdentity();
 
     })();
