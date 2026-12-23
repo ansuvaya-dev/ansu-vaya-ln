@@ -844,11 +844,9 @@ setInterval(async () => {
         `📩 ${toFont("Mini App Support Request")}`,
         `${toFont("From")}: ${toFont(safeName(t.name || "User"))} (${t.username || toFont("no username")})`,
         `${toFont("ID")}: ${t.userId || ""}`,
-        t.text ? `${toFont("Message")}:
-${t.text}` : "",
+        t.text ? `${toFont("Message")}:\n${t.text}` : "",
         t.hasPhoto ? `🖼 ${toFont("Screenshot attached in Mini App")}` : ""
-      ].filter(Boolean).join("
-");
+      ].filter(Boolean).join("\n");
       await bot.sendMessage(adminId, line);
       await db(`supportTickets/${key}`, "PATCH", { relayed: true, relayedAt: Date.now() });
     }
