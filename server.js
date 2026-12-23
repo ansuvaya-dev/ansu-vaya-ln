@@ -1,10 +1,12 @@
 const express = require("express");
 const path = require("path");
+const crypto = require("crypto");
 const TelegramBot = require("node-telegram-bot-api");
 
 const TOKEN = process.env.BOT_TOKEN;
 const DB = (process.env.FIREBASE_DATABASE_URL || "").replace(/\/+$/, "");
 const ENV_CHANNEL = (process.env.UPDATES_CHANNEL || "").trim();
+const MINI_APP_URL = (process.env.MINI_APP_URL || "").trim();
 const PORT = process.env.PORT || 3000;
 const KEEP_ALIVE_URL = (process.env.SELF_PING_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
 let BOT_USERNAME = (process.env.BOT_USERNAME || "").replace(/^@/, "").trim();
@@ -220,8 +222,12 @@ async function sendWelcomeCard(chatId, msgFrom) {
     [{ text: `ℹ️ ${toFont("How To Use")}`, callback_data: "user_how_to_use" }]
   ];
 
+  if (MINI_APP_URL) {
+    rows.unshift([{ text: `🚀 ${toFont("Open App")}`, web_app: { url: MINI_APP_URL } }]);
+  }
+
   if (channel) {
-    rows.splice(1, 0, [{ text: `📢 ${toFont("Join Channel")}`, url: channel }]);
+    rows.splice(MINI_APP_URL ? 2 : 1, 0, [{ text: `📢 ${toFont("Join Channel")}`, url: channel }]);
   }
 
   await bot.sendMessage(chatId, lines.join("\n"), {
@@ -365,6 +371,31 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
         firstName: msg.from.first_name || ""
       }).catch(() => {});
 
+      if (payload.startsWith("ul_")) {
+        const token = payload.slice(3);
+        const ticket = await db(`unlockTickets/${token}`);
+        if (!ticket || !ticket.fileId) {
+          return bot.sendMessage(chatId, toFont("Invalid or expired unlock request."));
+        }
+        if (ticket.userId && String(ticket.userId) !== String(userId)) {
+          return bot.sendMessage(chatId, toFont("This unlock link belongs to another account."));
+        }
+        if (ticket.expiresAt && Date.now() > Number(ticket.expiresAt)) {
+          await db(`unlockTickets/${token}`, "DELETE").catch(() => {});
+          return bot.sendMessage(chatId, toFont("Unlock link expired. Please enter password again in the Mini App."));
+        }
+        const fileData = await db(`files/${ticket.fileId}`);
+        await db(`unlockTickets/${token}`, "DELETE").catch(() => {});
+        if (!fileData) {
+          return bot.sendMessage(chatId, toFont("File not found."));
+        }
+        if (isFileExpired(fileData)) {
+          return bot.sendMessage(chatId, `⛔ ${toFont("This file has expired.")}`);
+        }
+        await bot.sendMessage(chatId, `🔓 ${toFont("Unlocked! Sending your file...")}`);
+        return await sendSingleFile(chatId, fileData);
+      }
+
       if (payload.startsWith("file_")) {
         const fileId = payload.slice(5);
         const fileData = await db(`files/${fileId}`);
@@ -398,6 +429,20 @@ bot.on("message", async msg => {
     username: msg.from.username || "",
     firstName: msg.from.first_name || ""
   }).catch(e => console.error("User record error:", e.message));
+
+  if (msg.web_app_data && msg.web_app_data.data) {
+    try {
+      const payload = JSON.parse(msg.web_app_data.data);
+      if (payload && payload.type === "support") {
+        await forwardSupportToAdmin({
+          chat: msg.chat,
+          from: msg.from,
+          text: payload.text || "(Mini App support message)"
+        });
+        return;
+      }
+    } catch (_) {}
+  }
 
   const text = (msg.text || "").trim();
   if (text.startsWith("/")) return;
@@ -787,4 +832,26 @@ bot.on("callback_query", async q => {
 });
 
 bot.on("polling_error", e => console.error("Telegram polling error:", e.message));
+
+setInterval(async () => {
+  try {
+    const adminId = await getAdminId();
+    if (!adminId) return;
+    const tickets = await getData("supportTickets");
+    for (const [key, t] of Object.entries(tickets)) {
+      if (!t || t.relayed || t.source !== "mini_app") continue;
+      const line = [
+        `📩 ${toFont("Mini App Support Request")}`,
+        `${toFont("From")}: ${toFont(safeName(t.name || "User"))} (${t.username || toFont("no username")})`,
+        `${toFont("ID")}: ${t.userId || ""}`,
+        t.text ? `${toFont("Message")}:
+${t.text}` : "",
+        t.hasPhoto ? `🖼 ${toFont("Screenshot attached in Mini App")}` : ""
+      ].filter(Boolean).join("
+");
+      await bot.sendMessage(adminId, line);
+      await db(`supportTickets/${key}`, "PATCH", { relayed: true, relayedAt: Date.now() });
+    }
+  } catch (_) {}
+}, 15000);
 console.log("Telegram bot started.");

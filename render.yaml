@@ -19,3 +19,5 @@ services:
         sync: false
       - key: RENDER_EXTERNAL_URL
         sync: false
+      - key: MINI_APP_URL
+        sync: false
