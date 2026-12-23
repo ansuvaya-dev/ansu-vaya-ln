@@ -318,7 +318,7 @@
   }
 
   .bottom-nav {
-    --count: 3;
+    --count: 4;
     pointer-events: auto;
     position: relative;
     width: min(100%, 500px);
@@ -326,7 +326,7 @@
     padding: 7px;
     border-radius: 32px;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     align-items: center;
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.06));
     border: 1px solid rgba(255, 255, 255, 0.28);
@@ -743,6 +743,10 @@
           <div id="historyList"></div>
         </div>
       </div>
+    </section>
+
+    <!-- Tab 2: Sync Bot Account -->
+    <section id="panel-sync" class="panel">
       <div class="glass-card section-box" id="syncAccountCard">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
           <div class="section-title" style="margin:0;">Sync Bot Account</div>
@@ -763,7 +767,7 @@
       </div>
     </section>
 
-    <!-- Tab 2: Support (Direct relay to Admin) -->
+    <!-- Tab 3: Support (Direct relay to Admin) -->
     <section id="panel-support" class="panel">
       <div class="glass-card section-box">
         <div class="section-title">Direct Support</div>
@@ -821,11 +825,15 @@
         <span class="ico">🔑</span>
         <span class="lbl">Unlock</span>
       </button>
-      <button class="nav-btn" data-tab="support" data-index="1" type="button">
+      <button class="nav-btn" data-tab="sync" data-index="1" type="button">
+        <span class="ico">🔄</span>
+        <span class="lbl">Sync</span>
+      </button>
+      <button class="nav-btn" data-tab="support" data-index="2" type="button">
         <span class="ico">💬</span>
         <span class="lbl">Support</span>
       </button>
-      <button class="nav-btn" data-tab="guide" data-index="2" type="button">
+      <button class="nav-btn" data-tab="guide" data-index="3" type="button">
         <span class="ico">✨</span>
         <span class="lbl">Guide</span>
       </button>
@@ -851,6 +859,7 @@
       const navButtons = Array.from(document.querySelectorAll(".nav-btn"));
       const panels = {
         unlock: document.getElementById("panel-unlock"),
+        sync: document.getElementById("panel-sync"),
         support: document.getElementById("panel-support"),
         guide: document.getElementById("panel-guide"),
         suite: document.getElementById("panel-suite")
@@ -1476,7 +1485,13 @@
 
       async function checkSyncStatus() {
         try {
-          const r = await fetch("/api/sync-status?id=" + encodeURIComponent(activeUser.id), { cache: "no-store" });
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const tid = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+          const r = await fetch("/api/sync-status?id=" + encodeURIComponent(activeUser.id), {
+            cache: "no-store",
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          if (tid) clearTimeout(tid);
           if (r.ok) {
             const d = await r.json();
             renderSyncData(d);
@@ -1516,7 +1531,17 @@
         });
       }
 
-      checkSyncStatus();
+      let syncLoadedOnce = false;
+      async function ensureSyncLoaded() {
+        if (syncLoadedOnce) return;
+        syncLoadedOnce = true;
+        await checkSyncStatus();
+      }
+      navButtons.forEach((btn) => {
+        if (btn.dataset.tab === "sync") {
+          btn.addEventListener("click", () => { ensureSyncLoaded(); });
+        }
+      });
       loadUserIdentity();
 
     })();
