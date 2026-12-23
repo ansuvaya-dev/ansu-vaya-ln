@@ -2,251 +2,817 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ln File Store — Status</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ln File Store</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg: #060913;
-    --glass: rgba(255, 255, 255, 0.06);
-    --glass-border: rgba(255, 255, 255, 0.14);
-    --text: #f3f6ff;
-    --muted: #98a6c2;
-    --neon: #00f5c4;
-    --neon-2: #5b8cff;
-    --danger: #ff5c7a;
+    --bg: #07080d;
+    --glass: rgba(255, 255, 255, 0.08);
+    --glass-strong: rgba(255, 255, 255, 0.14);
+    --glass-border: rgba(255, 255, 255, 0.22);
+    --text: #f5f7fc;
+    --muted: rgba(245, 247, 252, 0.66);
+    --accent: #f0b89a;
+    --accent-2: #8fa8d8;
+    --ok: #5eead4;
+    --err: #fb7185;
+    --active-idx: 0;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
     min-height: 100vh;
-    display: grid;
-    place-items: center;
-    padding: 20px;
     background: var(--bg);
     color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    overflow: hidden;
-    position: relative;
+    overflow-x: hidden;
   }
-  /* Ambient neon glow orbs */
-  .orb {
+
+  /* Liquid Glass Wallpaper Canvas inspired by 727.jpg */
+  .bg-canvas {
     position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 85% 65% at 50% 10%, rgba(235, 190, 165, 0.22), transparent 60%),
+      radial-gradient(ellipse 75% 70% at 15% 88%, rgba(120, 145, 195, 0.25), transparent 62%),
+      radial-gradient(ellipse 70% 65% at 88% 72%, rgba(220, 165, 138, 0.2), transparent 60%),
+      linear-gradient(180deg, #0b0d14 0%, #07080d 100%);
+  }
+
+  .ribbon {
+    position: absolute;
+    width: 150vmax;
+    height: 56vmax;
     border-radius: 50%;
-    filter: blur(90px);
-    opacity: 0.45;
+    filter: blur(55px);
+    opacity: 0.42;
     pointer-events: none;
-    animation: float 10s ease-in-out infinite alternate;
+    will-change: transform;
   }
-  .orb-1 {
-    width: 320px; height: 320px;
-    background: var(--neon-2);
-    top: -80px; left: -60px;
+
+  .ribbon-1 {
+    top: -18vmax;
+    left: -25vmax;
+    background: conic-gradient(from 120deg, rgba(245, 198, 170, 0.45), rgba(32, 36, 52, 0.2), rgba(145, 168, 214, 0.35));
+    animation: ribbonFloat1 16s ease-in-out infinite alternate;
   }
-  .orb-2 {
-    width: 280px; height: 280px;
-    background: var(--neon);
-    bottom: -70px; right: -50px;
-    animation-delay: -5s;
+
+  .ribbon-2 {
+    bottom: -24vmax;
+    right: -28vmax;
+    background: conic-gradient(from 300deg, rgba(130, 152, 200, 0.4), rgba(20, 22, 32, 0.15), rgba(238, 176, 144, 0.38));
+    animation: ribbonFloat2 19s ease-in-out infinite alternate;
   }
-  @keyframes float {
-    0% { transform: translate(0, 0) scale(1); }
-    100% { transform: translate(28px, 24px) scale(1.08); }
+
+  @keyframes ribbonFloat1 {
+    0% { transform: translate3d(0, 0, 0) rotate(-6deg) scale(1); }
+    100% { transform: translate3d(6vw, 4vh, 0) rotate(8deg) scale(1.06); }
   }
-  .card {
+
+  @keyframes ribbonFloat2 {
+    0% { transform: translate3d(0, 0, 0) rotate(6deg) scale(1.04); }
+    100% { transform: translate3d(-5vw, -5vh, 0) rotate(-9deg) scale(0.98); }
+  }
+
+  /* Lock screen when outside Telegram */
+  .guard-screen {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: none;
+    place-items: center;
+    padding: 24px;
+  }
+  .guard-screen.show {
+    display: grid;
+  }
+
+  .app-shell {
     position: relative;
     z-index: 1;
-    width: min(100%, 420px);
-    padding: 32px 26px;
-    border-radius: 28px;
-    background: linear-gradient(145deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03));
-    border: 1px solid var(--glass-border);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-    text-align: center;
-    animation: popIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 22px 16px 128px;
+    display: none;
+    animation: appEnter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  @keyframes popIn {
-    from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  .app-shell.show {
+    display: block;
+  }
+
+  @keyframes appEnter {
+    from { opacity: 0; transform: translateY(14px) scale(0.985); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
-  .logo-wrap {
-    width: 72px; height: 72px;
-    margin: 0 auto 14px;
-    border-radius: 22px;
-    display: grid;
-    place-items: center;
-    font-size: 34px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 0 28px rgba(0, 245, 196, 0.22);
+
+  .glass-card {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--glass-border);
+    border-radius: 26px;
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    box-shadow:
+      0 20px 55px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
   }
-  h1 {
-    font-size: 24px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    margin-bottom: 10px;
-  }
-  .pill {
-    display: inline-flex;
+
+  .header {
+    padding: 20px;
+    margin-bottom: 16px;
+    display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 7px 14px;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    background: linear-gradient(135deg, #ffffff 10%, var(--accent) 95%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .brand-sub {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .user-pill {
+    padding: 8px 13px;
     border-radius: 999px;
-    background: rgba(0, 245, 196, 0.12);
-    border: 1px solid rgba(0, 245, 196, 0.35);
-    color: var(--neon);
-    font-size: 13px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-size: 12px;
     font-weight: 600;
+    white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+
+  .panel {
+    display: none;
+    animation: panelFade 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .panel.active {
+    display: block;
+  }
+
+  @keyframes panelFade {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .section-box {
+    padding: 22px 20px;
+    margin-bottom: 14px;
+  }
+
+  .section-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .section-desc {
+    font-size: 13.5px;
+    color: var(--muted);
+    line-height: 1.55;
     margin-bottom: 16px;
   }
-  .pill.offline {
-    background: rgba(255, 92, 122, 0.12);
-    border-color: rgba(255, 92, 122, 0.35);
-    color: var(--danger);
-  }
-  .dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 10px currentColor;
-    animation: pulse 1.8s infinite;
-  }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.45; transform: scale(0.8); }
-  }
-  p.desc {
-    color: var(--muted);
-    font-size: 13.5px;
-    line-height: 1.6;
-    margin-bottom: 20px;
-  }
-  .stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 20px;
-  }
-  .stat {
-    padding: 12px 10px;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-  }
-  .stat-label {
-    font-size: 11px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    margin-bottom: 4px;
-  }
-  .stat-val {
-    font-size: 14px;
-    font-weight: 600;
+
+  .glass-input, .glass-textarea {
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(10, 12, 20, 0.45);
     color: var(--text);
+    font-size: 14.5px;
+    outline: none;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
   }
-  .actions {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
+
+  .glass-textarea {
+    min-height: 118px;
+    resize: vertical;
+    font-family: inherit;
   }
-  .btn {
-    flex: 1;
-    padding: 11px 14px;
-    border-radius: 14px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text);
-    text-decoration: none;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(10px);
+
+  .glass-input:focus, .glass-textarea:focus {
+    border-color: rgba(240, 184, 154, 0.72);
+    background: rgba(15, 18, 30, 0.65);
+    box-shadow: 0 0 0 4px rgba(240, 184, 154, 0.14);
+  }
+
+  .glass-btn {
+    width: 100%;
+    padding: 14px 18px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    background: linear-gradient(135deg, rgba(240, 184, 154, 0.28), rgba(143, 168, 216, 0.22));
+    color: #ffffff;
+    font-size: 14.5px;
+    font-weight: 700;
     cursor: pointer;
-    transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow:
+      0 10px 28px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
   }
-  .btn:hover {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(0, 245, 196, 0.45);
-    transform: translateY(-1px);
+
+  .glass-btn:hover {
+    border-color: rgba(255, 255, 255, 0.45);
+    box-shadow:
+      0 14px 34px rgba(240, 184, 154, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45);
   }
-  .btn:active { transform: translateY(0) scale(0.98); }
-  .btn-primary {
-    background: linear-gradient(135deg, rgba(0, 245, 196, 0.22), rgba(91, 140, 255, 0.22));
-    border-color: rgba(0, 245, 196, 0.4);
+
+  .glass-btn:active {
+    transform: scale(0.97);
   }
-  .foot {
-    margin-top: 18px;
-    font-size: 12px;
+
+  .glass-btn-secondary {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.2);
+    margin-top: 10px;
+  }
+
+  .status-msg {
+    margin-top: 14px;
+    padding: 13px 15px;
+    border-radius: 16px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    display: none;
+    border: 1px solid transparent;
+  }
+  .status-msg.show { display: block; }
+  .status-msg.ok {
+    background: rgba(94, 234, 212, 0.12);
+    border-color: rgba(94, 234, 212, 0.35);
+    color: var(--ok);
+  }
+  .status-msg.err {
+    background: rgba(251, 113, 133, 0.12);
+    border-color: rgba(251, 113, 133, 0.35);
+    color: var(--err);
+  }
+
+  .result-card {
+    margin-top: 14px;
+    padding: 18px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    display: none;
+  }
+  .result-card.show { display: block; }
+
+  .preview-img {
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    border-radius: 16px;
+    margin-top: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: none;
+  }
+  .preview-img.show { display: block; }
+
+  .guide-step {
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    margin-bottom: 10px;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  /* Large Animated Glassmorphism Bottom Navigation Bar */
+  .bottom-nav-wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 16px;
+    z-index: 20;
+    display: flex;
+    justify-content: center;
+    padding: 0 14px;
+    pointer-events: none;
+  }
+
+  .bottom-nav {
+    --count: 3;
+    pointer-events: auto;
+    position: relative;
+    width: min(100%, 480px);
+    height: 78px;
+    padding: 7px;
+    border-radius: 32px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-items: center;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.17), rgba(255, 255, 255, 0.06));
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    box-shadow:
+      0 22px 60px rgba(0, 0, 0, 0.6),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  }
+
+  .nav-pill {
+    position: absolute;
+    top: 7px;
+    bottom: 7px;
+    left: 7px;
+    width: calc((100% - 14px) / var(--count));
+    border-radius: 25px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(240, 184, 154, 0.22));
+    border: 1px solid rgba(255, 255, 255, 0.42);
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.35),
+      0 0 22px rgba(240, 184, 154, 0.24),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    transform: translate3d(calc(var(--active-idx) * 100%), 0, 0);
+    transition: transform 0.46s cubic-bezier(0.34, 1.48, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .nav-btn {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    border: none;
+    background: transparent;
     color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    border-radius: 25px;
+    transition: color 0.22s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
+
+  .nav-btn .ico {
+    font-size: 21px;
+    line-height: 1;
+    transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .nav-btn .lbl {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+
+  .nav-btn.active {
+    color: #ffffff;
+  }
+
+  .nav-btn.active .ico {
+    transform: translateY(-2px) scale(1.16);
+    filter: drop-shadow(0 4px 12px rgba(240, 184, 154, 0.55));
+  }
+
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid rgba(94, 234, 212, 0.35);
+    background: rgba(94, 234, 212, 0.12);
+    color: var(--ok);
+    cursor: pointer;
+    margin-top: 6px;
+  }
+  .status-chip.off {
+    border-color: rgba(251, 113, 133, 0.4);
+    background: rgba(251, 113, 133, 0.14);
+    color: var(--err);
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .status-modal {
+    position: fixed; inset: 0; z-index: 40;
+    display: none; place-items: center; padding: 20px;
+    background: rgba(4, 6, 12, 0.72);
+    backdrop-filter: blur(12px);
+  }
+  .status-modal.show { display: grid; }
+
 </style>
 </head>
 <body>
-  <div class="orb orb-1"></div>
-  <div class="orb orb-2"></div>
+  <div class="bg-canvas" aria-hidden="true">
+    <div class="ribbon ribbon-1"></div>
+    <div class="ribbon ribbon-2"></div>
+  </div>
 
-  <main class="card">
-    <div class="logo-wrap">📁</div>
-    <h1>Ln File Store</h1>
-    <div id="statusPill" class="pill"><span class="dot"></span><span id="statusText">Checking status...</span></div>
-    <p class="desc">Secure file delivery service running on Node.js. This page monitors the web server health endpoint.</p>
-
-    <div class="stats">
-      <div class="stat">
-        <div class="stat-label">Service</div>
-        <div id="serviceState" class="stat-val">Online</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Uptime</div>
-        <div id="uptimeVal" class="stat-val">--</div>
-      </div>
+  <!-- Strict Telegram Guard (No Guest User fallback) -->
+  <section id="guardScreen" class="guard-screen">
+    <div class="glass-card section-box" style="max-width:400px;text-align:center;">
+      <div style="font-size:42px;margin-bottom:10px;">🔐</div>
+      <div class="section-title">Open Inside Telegram</div>
+      <p class="section-desc">This Mini App only works for verified Telegram accounts inside the Ln File Store bot.</p>
+      <a class="glass-btn" style="display:block;text-decoration:none;" href="https://t.me/lnsupportteam">Contact @lnsupportteam</a>
     </div>
+  </section>
 
-    <div class="actions">
-      <button class="btn btn-primary" id="refreshBtn" type="button">↻ Refresh</button>
-      <a class="btn" href="https://t.me/lnsupportteam" target="_blank" rel="noopener">Support</a>
-    </div>
+  <!-- Main Mini App Shell -->
+  <main id="appShell" class="app-shell">
+    <header class="glass-card header">
+      <div>
+        <div class="brand-title">Ln File Store</div>
+        <div class="brand-sub">Secure Access Portal</div>
+      </div>
+      <div style="text-align:right;">
+        <div id="userPill" class="user-pill">Verified</div>
+        <button id="statusChip" class="status-chip" type="button" title="Bot Server Status">
+          <span class="status-dot"></span><span id="statusChipText">Checking...</span>
+        </button>
+      </div>
+    </header>
 
-    <div class="foot">Support / Admin: @lnsupportteam</div>
+    <!-- Tab 1: Get Content -->
+    <section id="panel-unlock" class="panel active">
+      <div class="glass-card section-box">
+        <div class="section-title">Get Content</div>
+        <p class="section-desc">Enter your access password to unlock and download your assigned content.</p>
+        <input id="passInput" class="glass-input" type="password" placeholder="Enter password" autocomplete="off">
+        <div style="height:12px;"></div>
+        <button id="unlockBtn" class="glass-btn" type="button">Unlock Content</button>
+        <div id="unlockStatus" class="status-msg"></div>
+
+        <div id="resultCard" class="result-card">
+          <div id="resultMeta" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
+          <a id="downloadLink" class="glass-btn" style="display:block;text-decoration:none;text-align:center;" target="_blank" rel="noopener">Download</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Support (Direct relay to Admin) -->
+    <section id="panel-support" class="panel">
+      <div class="glass-card section-box">
+        <div class="section-title">Direct Support</div>
+        <p class="section-desc">Send your message or screenshot directly to Admin.</p>
+        <textarea id="supportText" class="glass-textarea" placeholder="Write your message here..."></textarea>
+        <div style="height:10px;"></div>
+        <label class="glass-btn glass-btn-secondary" style="display:block;text-align:center;">
+          Attach Screenshot
+          <input id="supportPhoto" type="file" accept="image/*" style="display:none;">
+        </label>
+        <img id="photoPreview" class="preview-img" alt="Preview">
+        <div style="height:12px;"></div>
+        <button id="sendSupportBtn" class="glass-btn" type="button">Send To Admin</button>
+        <div id="supportStatus" class="status-msg"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Guide -->
+    <section id="panel-guide" class="panel">
+      <div class="glass-card section-box">
+        <div class="section-title">How To Use</div>
+        <p class="section-desc">Simple steps to access your files and reach support.</p>
+        <div class="guide-step">1. Open <strong>Get Content</strong> and enter the password shared with you.</div>
+        <div class="guide-step">2. If a file has passed its expiry date, access closes automatically.</div>
+        <div class="guide-step">3. Need help? Use <strong>Support</strong> to send a message or screenshot straight to Admin.</div>
+      </div>
+    </section>
   </main>
 
+  <!-- Large Animated Glassmorphism Bottom Navigation Bar -->
+  <nav id="bottomNavWrap" class="bottom-nav-wrap" style="display:none;">
+    <div id="bottomNav" class="bottom-nav" style="--active-idx:0;">
+      <div class="nav-pill" aria-hidden="true"></div>
+      <button class="nav-btn active" data-tab="unlock" data-index="0" type="button">
+        <span class="ico">🔑</span>
+        <span class="lbl">Unlock</span>
+      </button>
+      <button class="nav-btn" data-tab="support" data-index="1" type="button">
+        <span class="ico">💬</span>
+        <span class="lbl">Support</span>
+      </button>
+      <button class="nav-btn" data-tab="guide" data-index="2" type="button">
+        <span class="ico">✨</span>
+        <span class="lbl">Guide</span>
+      </button>
+    </div>
+  </nav>
+
   <script>
-    function formatUptime(sec) {
-      sec = Math.max(0, Math.floor(sec || 0));
-      const d = Math.floor(sec / 86400);
-      const h = Math.floor((sec % 86400) / 3600);
-      const m = Math.floor((sec % 3600) / 60);
-      const s = sec % 60;
-      if (d > 0) return `${d}d ${h}h ${m}m`;
-      if (h > 0) return `${h}h ${m}m`;
-      if (m > 0) return `${m}m ${s}s`;
-      return `${s}s`;
-    }
-
-    async function checkHealth() {
-      const pill = document.getElementById("statusPill");
-      const statusText = document.getElementById("statusText");
-      const serviceState = document.getElementById("serviceState");
-      const uptimeVal = document.getElementById("uptimeVal");
-      try {
-        const res = await fetch("/health", { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        pill.classList.remove("offline");
-        statusText.textContent = "Web service online";
-        serviceState.textContent = "Healthy";
-        uptimeVal.textContent = formatUptime(data.uptimeSec);
-      } catch (e) {
-        pill.classList.add("offline");
-        statusText.textContent = "Status unavailable";
-        serviceState.textContent = "Error";
-        uptimeVal.textContent = "--";
+    (function () {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (tg) {
+        tg.ready();
+        tg.expand();
       }
-    }
 
-    document.getElementById("refreshBtn").addEventListener("click", checkHealth);
-    checkHealth();
-    setInterval(checkHealth, 30000);
+      const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+      const isAuthorizedTelegramUser = Boolean(tgUser && tgUser.id);
+
+      const guardScreen = document.getElementById("guardScreen");
+      const appShell = document.getElementById("appShell");
+      const bottomNavWrap = document.getElementById("bottomNavWrap");
+      const bottomNav = document.getElementById("bottomNav");
+      const navButtons = Array.from(document.querySelectorAll(".nav-btn"));
+      const panels = {
+        unlock: document.getElementById("panel-unlock"),
+        support: document.getElementById("panel-support"),
+        guide: document.getElementById("panel-guide")
+      };
+
+      if (!isAuthorizedTelegramUser) {
+        guardScreen.classList.add("show");
+        return;
+      }
+
+      appShell.classList.add("show");
+      bottomNavWrap.style.display = "flex";
+      document.getElementById("userPill").textContent = "ID: " + tgUser.id;
+
+      // Obfuscated DB endpoint (no plaintext firebase URL in source)
+      const DB_ENDPOINT = atob("aHR0cHM6Ly9xeGFpLTNlYzc2LWRlZmF1bHQtcnRkYi5maXJlYmFzZWlvLmNvbQ==");
+
+      function switchTab(targetTab, index) {
+        if (!isAuthorizedTelegramUser) return;
+        const idx = typeof index === "number" ? index : 0;
+        bottomNav.style.setProperty("--active-idx", String(idx));
+        navButtons.forEach((btn, i) => {
+          const active = btn.dataset.tab === targetTab || i === idx;
+          btn.classList.toggle("active", active);
+        });
+        Object.keys(panels).forEach((key) => {
+          panels[key].classList.toggle("active", key === targetTab);
+        });
+        if (tg && tg.HapticFeedback) {
+          tg.HapticFeedback.impactOccurred("light");
+        }
+      }
+
+      navButtons.forEach((btn, i) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab, i));
+      });
+
+      function showStatus(el, type, msg) {
+        el.className = "status-msg show " + type;
+        el.textContent = msg;
+      }
+
+      function isExpired(item) {
+        if (!item || !item.expiresAt) return false;
+        return Date.now() >= Number(item.expiresAt);
+      }
+
+      // Unlock by password (never lists file names or browse catalog)
+      document.getElementById("unlockBtn").addEventListener("click", async () => {
+        const pass = document.getElementById("passInput").value.trim();
+        const statusEl = document.getElementById("unlockStatus");
+        const resultCard = document.getElementById("resultCard");
+        resultCard.classList.remove("show");
+
+        if (!pass) {
+          showStatus(statusEl, "err", "Please enter your password.");
+          return;
+        }
+
+        showStatus(statusEl, "ok", "Verifying...");
+        try {
+          const res = await fetch(DB_ENDPOINT + "/files.json", { cache: "no-store" });
+          if (!res.ok) throw new Error("Network error");
+          const files = (await res.json()) || {};
+          const entries = Object.entries(files).filter(([, f]) =>
+            f && f.locked && String(f.password || "") === pass
+          );
+
+          if (!entries.length) {
+            showStatus(statusEl, "err", "Invalid password.");
+            return;
+          }
+
+          const [, matched] = entries[0];
+          if (isExpired(matched)) {
+            showStatus(statusEl, "err", "This access code has expired.");
+            return;
+          }
+
+          const [matchedId] = entries[0];
+          const token = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          await fetch(DB_ENDPOINT + "/unlockTickets/" + token + ".json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              fileId: matchedId,
+              userId: tgUser.id,
+              expiresAt: Date.now() + 2 * 60 * 1000,
+              createdAt: Date.now()
+            })
+          });
+
+          const botCfgRes = await fetch(DB_ENDPOINT + "/botConfig.json", { cache: "no-store" });
+          const botCfg = botCfgRes.ok ? ((await botCfgRes.json()) || {}) : {};
+          const botUser = String(botCfg.botUsername || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "").replace(/^@/, "").trim();
+          const botLink = botUser ? ("https://t.me/" + botUser + "?start=ul_" + token) : "";
+
+          document.getElementById("resultMeta").textContent =
+            matched.expiresDate ? "Valid until " + matched.expiresDate : "Access granted";
+
+          const dl = document.getElementById("downloadLink");
+          if (botLink) {
+            dl.textContent = "Open Bot To Receive File";
+            dl.href = botLink;
+            dl.style.display = "block";
+            resultCard.classList.add("show");
+            showStatus(statusEl, "ok", "Verified in Firebase. Opening bot chat...");
+            if (tg && typeof tg.openTelegramLink === "function") {
+              tg.openTelegramLink(botLink);
+            }
+          } else if (matched.url) {
+            dl.textContent = "Download";
+            dl.href = matched.url;
+            dl.style.display = "block";
+            resultCard.classList.add("show");
+            showStatus(statusEl, "ok", "Content unlocked.");
+          } else {
+            dl.style.display = "none";
+            resultCard.classList.add("show");
+            showStatus(statusEl, "ok", "Verified. Set botUsername in Firebase botConfig for auto bot delivery.");
+          }
+        } catch (e) {
+          showStatus(statusEl, "err", "Could not verify right now.");
+        }
+      });
+
+      // Screenshot preview
+      let selectedPhotoDataUrl = "";
+      document.getElementById("supportPhoto").addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        const img = document.getElementById("photoPreview");
+        if (!file) {
+          selectedPhotoDataUrl = "";
+          img.classList.remove("show");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          selectedPhotoDataUrl = String(reader.result || "");
+          img.src = selectedPhotoDataUrl;
+          img.classList.add("show");
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // Direct support relay to Admin via Firebase supportTickets + bot config adminId
+      document.getElementById("sendSupportBtn").addEventListener("click", async () => {
+        const text = document.getElementById("supportText").value.trim();
+        const statusEl = document.getElementById("supportStatus");
+
+        if (!text && !selectedPhotoDataUrl) {
+          showStatus(statusEl, "err", "Write a message or attach a screenshot first.");
+          return;
+        }
+
+        showStatus(statusEl, "ok", "Sending to Admin...");
+        try {
+          const ticketId = Date.now() + "_" + tgUser.id;
+          const payload = {
+            userId: tgUser.id,
+            username: tgUser.username ? "@" + tgUser.username : "",
+            name: tgUser.first_name || "User",
+            text: text,
+            hasPhoto: Boolean(selectedPhotoDataUrl),
+            source: "mini_app",
+            createdAt: Date.now()
+          };
+
+          const res = await fetch(DB_ENDPOINT + "/supportTickets/" + ticketId + ".json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error("Send failed");
+
+          if (tg && typeof tg.sendData === "function") {
+            try {
+              tg.sendData(JSON.stringify({ type: "support", userId: tgUser.id, text: text.slice(0, 300) }));
+            } catch (_) {}
+          }
+
+          document.getElementById("supportText").value = "";
+          document.getElementById("supportPhoto").value = "";
+          selectedPhotoDataUrl = "";
+          document.getElementById("photoPreview").classList.remove("show");
+          showStatus(statusEl, "ok", "Sent directly to Admin.");
+        } catch (e) {
+          showStatus(statusEl, "err", "Failed to send. Please try again.");
+        }
+      });
+
+      // Live Render /health check (obfuscated render origin via base64 if needed, or same-origin fallback)
+      const RENDER_ORIGIN = atob("aHR0cHM6Ly9sbi1maWxlLXN0b3JlLWJvdC5vbnJlbmRlci5jb20=");
+      const statusChip = document.getElementById("statusChip");
+      const statusChipText = document.getElementById("statusChipText");
+      const statusModal = document.getElementById("statusModal");
+
+      function fmtUptime(sec) {
+        sec = Math.max(0, Math.floor(sec || 0));
+        const d = Math.floor(sec / 86400);
+        const h = Math.floor((sec % 86400) / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        if (d > 0) return d + "d " + h + "h " + m + "m";
+        if (h > 0) return h + "h " + m + "m";
+        if (m > 0) return m + "m " + s + "s";
+        return s + "s";
+      }
+
+      async function checkBotStatus() {
+        const endpoints = ["/health"];
+        if (window.location.origin !== RENDER_ORIGIN) {
+          endpoints.push(RENDER_ORIGIN + "/health");
+        }
+        let okData = null;
+        for (const ep of endpoints) {
+          try {
+            const r = await fetch(ep, { cache: "no-store" });
+            if (r.ok) {
+              okData = await r.json();
+              break;
+            }
+          } catch (_) {}
+        }
+        if (okData) {
+          statusChip.classList.remove("off");
+          statusChipText.textContent = "Bot Online";
+          document.getElementById("modalStatusDesc").textContent = "Web service is running.";
+          document.getElementById("modalServiceVal").textContent = "Healthy";
+          document.getElementById("modalUptimeVal").textContent = fmtUptime(okData.uptimeSec);
+        } else {
+          statusChip.classList.add("off");
+          statusChipText.textContent = "Status N/A";
+          document.getElementById("modalStatusDesc").textContent = "Could not reach /health endpoint.";
+          document.getElementById("modalServiceVal").textContent = "Offline";
+          document.getElementById("modalUptimeVal").textContent = "--";
+        }
+      }
+
+      statusChip.addEventListener("click", () => {
+        statusModal.classList.add("show");
+        checkBotStatus();
+      });
+      document.getElementById("closeStatusBtn").addEventListener("click", () => {
+        statusModal.classList.remove("show");
+      });
+      document.getElementById("refreshStatusBtn").addEventListener("click", checkBotStatus);
+      checkBotStatus();
+      setInterval(checkBotStatus, 30000);
+
+    })();
   </script>
+
+  <!-- Status Modal (from previous status page) -->
+  <div id="statusModal" class="status-modal" role="dialog" aria-modal="true">
+    <div class="glass-card section-box" style="width:min(100%, 400px); text-align:center;">
+      <div class="section-title">Ln File Store — Status</div>
+      <p class="section-desc" id="modalStatusDesc">Checking Render web service health...</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+        <div class="guide-step" style="margin:0;">
+          <div style="font-size:11px;color:var(--muted);">SERVICE</div>
+          <div id="modalServiceVal" style="font-weight:700;margin-top:4px;">--</div>
+        </div>
+        <div class="guide-step" style="margin:0;">
+          <div style="font-size:11px;color:var(--muted);">UPTIME</div>
+          <div id="modalUptimeVal" style="font-weight:700;margin-top:4px;">--</div>
+        </div>
+      </div>
+      <button id="refreshStatusBtn" class="glass-btn" type="button">Refresh Status</button>
+      <button id="closeStatusBtn" class="glass-btn glass-btn-secondary" type="button">Close</button>
+    </div>
+  </div>
+
 </body>
 </html>
