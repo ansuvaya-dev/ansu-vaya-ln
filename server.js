@@ -46,6 +46,45 @@ app.get("/health", (_req, res) => res.json({
   uptimeSec: Math.floor(process.uptime()),
   note: "This checks the web service, not Telegram polling."
 }));
+app.get("/api/user-profile", async (req, res) => {
+  try {
+    const id = String(req.query.id || "").replace(/[^0-9]/g, "");
+    if (!id) return res.status(400).json({ error: "missing id" });
+    const [uData, cfgData] = await Promise.all([
+      db(`users/${id}`).catch(() => null),
+      getData("botConfig").catch(() => ({}))
+    ]);
+    let photoUrl = (uData && uData.photoUrl) || "";
+    if (!photoUrl) {
+      photoUrl = await fetchUserPhotoDataUrl(id);
+      if (photoUrl) {
+        db(`users/${id}`, "PATCH", { photoUrl }).catch(() => {});
+      }
+    }
+    const adminId = String((cfgData && cfgData.adminId) || "").trim();
+    res.json({
+      user: Object.assign({}, uData || {}, { id: Number(id), photoUrl }),
+      isOwner: Boolean(adminId && adminId === id)
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get("/api/users", async (req, res) => {
+  try {
+    const adminId = String(req.query.adminId || "").replace(/[^0-9]/g, "");
+    const cfgAdmin = await getAdminId();
+    if (!cfgAdmin || adminId !== cfgAdmin) {
+      return res.status(403).json({ error: "forbidden" });
+    }
+    const users = await getData("users");
+    res.json({ users });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.listen(PORT, () => console.log(`Web status page listening on ${PORT}`));
 
 if (KEEP_ALIVE_URL) {
@@ -584,8 +623,20 @@ bot.onText(/^\/removeadmin(?:\s+(\d+))?$/, async (msg, match) => {
   if (!targetId) {
     return bot.sendMessage(msg.chat.id, `${toFont("Usage")}: /removeadmin <telegram_user_id>`);
   }
+  if (String(targetId) === String(msg.from.id)) {
+    await db("botConfig/adminId", "PUT", "");
+    return bot.sendMessage(msg.chat.id, `🗑 ${toFont("Owner ID cleared. Next /start claims owner.")}`, { reply_markup: { remove_keyboard: true } });
+  }
   await db(`subAdmins/${targetId}`, "DELETE");
   await bot.sendMessage(msg.chat.id, `🗑 ${toFont("File Manager removed")}: ${targetId}`);
+});
+
+bot.onText(/^\/resetowner$/, async msg => {
+  if (!(await isOwner(msg.from.id))) {
+    return bot.sendMessage(msg.chat.id, toFont("Owner access only."));
+  }
+  await db("botConfig/adminId", "PUT", "");
+  await bot.sendMessage(msg.chat.id, `♻️ ${toFont("Owner reset. Send /start to claim again.")}`, { reply_markup: { remove_keyboard: true } });
 });
 
 bot.onText(/^\/admins$/, async msg => {
