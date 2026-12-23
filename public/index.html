@@ -769,14 +769,46 @@
         guide: document.getElementById("panel-guide")
       };
 
-      if (!isAuthorizedTelegramUser) {
+      function parseInitDataUser() {
+        try {
+          const raw = (tg && tg.initData) || "";
+          if (raw) {
+            const params = new URLSearchParams(raw);
+            const uJson = params.get("user");
+            if (uJson) {
+              const parsed = JSON.parse(uJson);
+              if (parsed && parsed.id) return parsed;
+            }
+          }
+        } catch (_) {}
+        try {
+          const h = window.location.hash || "";
+          const m = h.match(/tgWebAppData=([^&]+)/);
+          if (m && m[1]) {
+            const params = new URLSearchParams(decodeURIComponent(m[1]));
+            const uJson = params.get("user");
+            if (uJson) {
+              const parsed = JSON.parse(uJson);
+              if (parsed && parsed.id) return parsed;
+            }
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      const resolvedUser = tgUser || parseInitDataUser();
+      const effectiveUser = resolvedUser || null;
+      const isAuthorized = Boolean(effectiveUser && effectiveUser.id);
+
+      if (!isAuthorized) {
         guardScreen.classList.add("show");
         return;
       }
 
+      const activeUser = effectiveUser;
       appShell.classList.add("show");
       bottomNavWrap.style.display = "flex";
-      document.getElementById("userPill").textContent = "ID: " + tgUser.id;
+      document.getElementById("userPill").textContent = "ID: " + activeUser.id;
 
       // Obfuscated DB endpoint (no plaintext firebase URL in source)
       const DB_ENDPOINT = atob("aHR0cHM6Ly9xeGFpLTNlYzc2LWRlZmF1bHQtcnRkYi5maXJlYmFzZWlvLmNvbQ==");
@@ -850,7 +882,7 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               fileId: matchedId,
-              userId: tgUser.id,
+              userId: activeUser.id,
               expiresAt: Date.now() + 2 * 60 * 1000,
               createdAt: Date.now()
             })
@@ -972,7 +1004,7 @@
       });
 
       // 4) Local recent unlock history (per Telegram user)
-      const histKey = "ln_unlock_hist_" + tgUser.id;
+      const histKey = "ln_unlock_hist_" + activeUser.id;
       function loadHistory() {
         try { return JSON.parse(localStorage.getItem(histKey) || "[]"); } catch (_) { return []; }
       }
@@ -1059,11 +1091,11 @@
 
         showStatus(statusEl, "ok", "Sending to Admin...");
         try {
-          const ticketId = Date.now() + "_" + tgUser.id;
+          const ticketId = Date.now() + "_" + activeUser.id;
           const payload = {
-            userId: tgUser.id,
-            username: tgUser.username ? "@" + tgUser.username : "",
-            name: tgUser.first_name || "User",
+            userId: activeUser.id,
+            username: activeUser.username ? "@" + activeUser.username : "",
+            name: activeUser.first_name || "User",
             text: text,
             hasPhoto: Boolean(selectedPhotoDataUrl),
             source: "mini_app",
@@ -1079,7 +1111,7 @@
 
           if (tg && typeof tg.sendData === "function") {
             try {
-              tg.sendData(JSON.stringify({ type: "support", userId: tgUser.id, text: text.slice(0, 300) }));
+              tg.sendData(JSON.stringify({ type: "support", userId: activeUser.id, text: text.slice(0, 300) }));
             } catch (_) {}
           }
 
@@ -1153,22 +1185,52 @@
       setInterval(checkBotStatus, 30000);
 
       // Profile identity + files received counter from Firebase
-      async function loadUserIdentity() {
-        const fullName = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "Telegram User";
-        document.getElementById("profileName").textContent = fullName;
-        document.getElementById("profileHandle").textContent = tgUser.username ? ("@" + tgUser.username) : "No username";
-        document.getElementById("profileIdBadge").textContent = "ID: " + tgUser.id;
+      function setAvatarPhoto(url, altText) {
+        if (!url) return;
+        const cur = document.getElementById("userAvatarBox");
+        if (!cur) return;
+        if (cur.tagName === "IMG") {
+          cur.src = url;
+          cur.alt = altText || "Avatar";
+          return;
+        }
+        const img = document.createElement("img");
+        img.id = "userAvatarBox";
+        img.src = url;
+        img.alt = altText || "Avatar";
+        img.className = "avatar-img";
+        cur.replaceWith(img);
+      }
 
-        const avatarBox = document.getElementById("userAvatarBox");
-        avatarBox.textContent = (fullName.trim()[0] || "U").toUpperCase();
+      async function loadUserIdentity() {
+        let fullName = [activeUser.first_name, activeUser.last_name].filter(Boolean).join(" ").trim();
+        let handle = activeUser.username ? ("@" + activeUser.username) : "";
+        let photoUrl = activeUser.photo_url || "";
 
         try {
           const [uRes, cfgRes] = await Promise.all([
-            fetch(DB_ENDPOINT + "/users/" + tgUser.id + ".json", { cache: "no-store" }),
+            fetch(DB_ENDPOINT + "/users/" + activeUser.id + ".json", { cache: "no-store" }),
             fetch(DB_ENDPOINT + "/botConfig.json", { cache: "no-store" })
           ]);
           const uData = uRes.ok ? ((await uRes.json()) || {}) : {};
           const cfgData = cfgRes.ok ? ((await cfgRes.json()) || {}) : {};
+
+          const dbName = [uData.firstName, uData.lastName].filter(Boolean).join(" ").trim();
+          if (!fullName && dbName) fullName = dbName;
+          if (!handle && uData.username) handle = "@" + uData.username;
+          if (!photoUrl && uData.photoUrl) photoUrl = uData.photoUrl;
+
+          document.getElementById("profileName").textContent = fullName || "Telegram User";
+          document.getElementById("profileHandle").textContent = handle || "No username";
+          document.getElementById("profileIdBadge").textContent = "ID: " + activeUser.id;
+
+          const avatarBox = document.getElementById("userAvatarBox");
+          if (avatarBox && avatarBox.tagName !== "IMG") {
+            avatarBox.textContent = ((fullName || "U").trim()[0] || "U").toUpperCase();
+          }
+          if (photoUrl) {
+            setAvatarPhoto(photoUrl, fullName);
+          }
 
           const filesCount = Number(uData.filesReceived || 0);
           document.getElementById("profileFilesBadge").textContent = "Files: " + filesCount;
@@ -1179,22 +1241,34 @@
             document.getElementById("profileSinceBadge").textContent = "Since " + month + " " + d.getFullYear();
           }
 
-          if (uData.photoUrl) {
-            const img = document.createElement("img");
-            img.src = uData.photoUrl;
-            img.alt = fullName;
-            img.className = "avatar-img";
-            avatarBox.replaceWith(img);
-            img.id = "userAvatarBox";
+          // Save basic Telegram identity into Firebase if missing
+          if (!uData.firstName && activeUser.first_name) {
+            fetch(DB_ENDPOINT + "/users/" + activeUser.id + ".json", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: activeUser.id,
+                firstName: activeUser.first_name || "",
+                lastName: activeUser.last_name || "",
+                username: activeUser.username || "",
+                photoUrl: photoUrl || uData.photoUrl || "",
+                lastSeenAt: Date.now()
+              })
+            }).catch(() => {});
           }
 
           // Owner view: show all users with photo, name, ID, and files received
-          if (cfgData.adminId && String(cfgData.adminId) === String(tgUser.id)) {
+          if (cfgData.adminId && String(cfgData.adminId) === String(activeUser.id)) {
             const box = document.getElementById("ownerClaimsBox");
             box.style.display = "block";
             await loadOwnerUsers();
           }
-        } catch (_) {}
+        } catch (_) {
+          document.getElementById("profileName").textContent = fullName || "Telegram User";
+          document.getElementById("profileHandle").textContent = handle || "No username";
+          document.getElementById("profileIdBadge").textContent = "ID: " + activeUser.id;
+          if (photoUrl) setAvatarPhoto(photoUrl, fullName);
+        }
       }
 
       async function loadOwnerUsers() {
