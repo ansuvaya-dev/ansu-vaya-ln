@@ -810,10 +810,7 @@
       }
 
       const resolvedUser = tgUser || parseInitDataUser();
-      const savedUid = (() => {
-        try { return localStorage.getItem("ln_last_tg_uid") || ""; } catch (_) { return ""; }
-      })();
-      const effectiveUser = resolvedUser || (savedUid ? { id: Number(savedUid), _cached: true } : null);
+      const effectiveUser = resolvedUser;
 
       if (!effectiveUser || !effectiveUser.id) {
         guardScreen.classList.add("show");
