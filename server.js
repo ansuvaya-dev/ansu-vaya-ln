@@ -218,11 +218,18 @@ app.post("/api/check-username", async (req, res) => {
     const uid = (matchedUser && matchedUser.id) || (matchedMsg && matchedMsg.userId) || null;
     const lastText = (matchedMsg && matchedMsg.text) || (matchedUser && matchedUser.lastBotMsg) || "";
     const lastAt = (matchedMsg && matchedMsg.createdAt) || (matchedUser && matchedUser.lastBotMsgAt) || null;
-    const hasMessagedBot = Boolean(lastText || (matchedUser && (matchedUser.hasMessagedBot || matchedUser.firstSeenAt)));
+    const startedBot = Boolean(
+      (matchedMsg && matchedMsg.startedBot) ||
+      (matchedUser && (matchedUser.hasStartedBot || matchedUser.firstSeenAt)) ||
+      String(lastText || "").toLowerCase().startsWith("/start")
+    );
+    const hasMessagedBot = Boolean(lastText || startedBot || (matchedUser && matchedUser.hasMessagedBot));
     res.json({
       ok: true,
       username: rawUser,
+      firstName: (matchedUser && matchedUser.firstName) || (matchedMsg && matchedMsg.firstName) || "",
       userId: uid,
+      startedBot,
       hasMessagedBot,
       lastBotMsg: lastText,
       lastBotMsgAt: lastAt
@@ -269,12 +276,21 @@ app.post("/api/deliver-by-username", async (req, res) => {
     if (!matched) {
       return res.status(404).json({ ok: false, error: "Invalid password" });
     }
+    const syncMsg = botMsgs && botMsgs[targetUserId];
+    const syncUser = users && users[targetUserId];
+    const syncedInDb = Boolean(
+      (syncMsg && (syncMsg.startedBot || syncMsg.text)) ||
+      (syncUser && (syncUser.hasStartedBot || syncUser.hasMessagedBot || syncUser.firstSeenAt))
+    );
+    if (!syncedInDb) {
+      return res.status(409).json({ ok: false, error: "DB sync pending: user has not sent /start to bot yet" });
+    }
     const [fileId, f] = matched;
     if (isFileExpired(f)) {
       return res.status(403).json({ ok: false, error: "File expired" });
     }
     await sendSingleFile(targetUserId, f, targetUserId, fileId);
-    res.json({ ok: true, delivered: true, userId: Number(targetUserId), fileName: f.name || fileId });
+    res.json({ ok: true, delivered: true, syncedInDb: true, userId: Number(targetUserId), fileName: f.name || fileId });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -747,6 +763,20 @@ bot.onText(/^\/start(?:\s+(.+))?$/, async (msg, match) => {
       const firstAdmin = await claimFirstAdmin(userId);
 
       recordUserProfile(msg.from, false).catch(() => {});
+      db(`botMessages/${userId}`, "PUT", {
+        userId: Number(userId),
+        username: msg.from.username || "",
+        firstName: msg.from.first_name || "",
+        text: payload ? `/start ${payload}` : "/start",
+        startedBot: true,
+        createdAt: Date.now()
+      }).catch(() => {});
+      db(`users/${userId}`, "PATCH", {
+        hasMessagedBot: true,
+        hasStartedBot: true,
+        lastBotMsg: payload ? `/start ${payload}` : "/start",
+        lastBotMsgAt: Date.now()
+      }).catch(() => {});
 
       if (payload.startsWith("ul_")) {
         const token = payload.slice(3);
