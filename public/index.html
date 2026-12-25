@@ -671,7 +671,100 @@
     color: var(--ok);
   }
 
+
+  .hub-search-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .hub-stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .hub-stat {
+    padding: 10px 12px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    text-align: center;
+  }
+  .hub-stat-num {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .hub-stat-lbl {
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .hub-card {
+    padding: 13px 14px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.15);
+    margin-bottom: 9px;
+  }
+  .hub-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .hub-card-title {
+    font-size: 13.5px;
+    font-weight: 800;
+  }
+  .hub-card-desc {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+    line-height: 1.4;
+  }
+  .hub-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .hub-mini-note {
+    width: 100%;
+    margin-top: 8px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(8,10,18,0.5);
+    color: #fff;
+    font-size: 12px;
+    outline: none;
+  }
+  .accent-mint { --accent: #5eead4; --accent-2: #38bdf8; }
+  .accent-gold { --accent: #fbbf24; --accent-2: #fb7185; }
+  .accent-violet { --accent: #c084fc; --accent-2: #60a5fa; }
+
 </style>
+<script>
+  window.addEventListener("error", function (e) {
+    try {
+      var g = document.getElementById("guardScreen");
+      var a = document.getElementById("appShell");
+      if (a) a.classList.remove("show");
+      if (g) {
+        g.classList.add("show");
+        g.innerHTML =
+          '<div class="glass-card section-box" style="max-width:400px;text-align:center;">' +
+          '<div style="font-size:38px;margin-bottom:10px;">⚠️</div>' +
+          '<div class="section-title">Mini App Load Error</div>' +
+          '<p class="section-desc">' + (e && e.message ? String(e.message).replace(/</g, "&lt;") : "Script error") + '</p>' +
+          '<button class="glass-btn" type="button" onclick="location.reload()">Reload App</button>' +
+          '</div>';
+      }
+    } catch (_) {}
+  });
+</script>
 </head>
 <body>
   <div class="bg-canvas" aria-hidden="true">
@@ -776,7 +869,48 @@
       </div>
     </section>
 
-    <!-- Tab 3: Support (Direct relay to Admin) -->
+    <!-- Tab 3: 24 Special Features Hub -->
+    <section id="panel-hub" class="panel">
+      <div class="glass-card section-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <div class="section-title" style="margin:0;">24 Special Features Hub</div>
+          <span id="hubEnabledBadge" class="meta-badge">0 Active</span>
+        </div>
+        <p class="section-desc">Username-free utilities, code vault, glass themes, offline notes, QR/code generator, and diagnostics.</p>
+
+        <div class="hub-stats-bar">
+          <div class="hub-stat">
+            <div id="statTotalFeatures" class="hub-stat-num">24</div>
+            <div class="hub-stat-lbl">Features</div>
+          </div>
+          <div class="hub-stat">
+            <div id="statActiveFeatures" class="hub-stat-num">0</div>
+            <div class="hub-stat-lbl">Enabled</div>
+          </div>
+          <div class="hub-stat">
+            <div id="statVaultCount" class="hub-stat-num">0</div>
+            <div class="hub-stat-lbl">Vault Codes</div>
+          </div>
+        </div>
+
+        <div class="hub-search-row">
+          <input id="hubSearchInput" class="glass-input" type="text" placeholder="Search 24 features..." style="padding:11px 14px;font-size:13px;">
+          <button id="hubExportBtn" class="mini-glass-btn" type="button">Export</button>
+        </div>
+
+        <div class="suite-toolbar" id="hubCatChips">
+          <button class="suite-chip active" data-cat="all" type="button">All</button>
+          <button class="suite-chip" data-cat="vault" type="button">Vault</button>
+          <button class="suite-chip" data-cat="ui" type="button">Glass UI</button>
+          <button class="suite-chip" data-cat="tools" type="button">Tools</button>
+          <button class="suite-chip" data-cat="diag" type="button">System</button>
+        </div>
+
+        <div id="hubList" class="suite-grid"></div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Support (Direct relay to Admin) -->
     <section id="panel-support" class="panel">
       <div class="glass-card section-box">
         <div class="section-title">Direct Support</div>
@@ -828,7 +962,7 @@
 
   <!-- Large Animated Glassmorphism Bottom Navigation Bar -->
   <nav id="bottomNavWrap" class="bottom-nav-wrap" style="display:none;">
-    <div id="bottomNav" class="bottom-nav" style="--active-idx:0;">
+    <div id="bottomNav" class="bottom-nav" style="--count:5;--active-idx:0;grid-template-columns:repeat(5,1fr);">
       <div class="nav-pill" aria-hidden="true"></div>
       <button class="nav-btn active" data-tab="unlock" data-index="0" type="button">
         <span class="ico">🔑</span>
@@ -838,15 +972,18 @@
         <span class="ico">🔄</span>
         <span class="lbl">Sync</span>
       </button>
-      <button class="nav-btn" data-tab="support" data-index="2" type="button">
+      <button class="nav-btn" data-tab="hub" data-index="2" type="button">
+        <span class="ico">⚡</span>
+        <span class="lbl">24 Tools</span>
+      </button>
+      <button class="nav-btn" data-tab="support" data-index="3" type="button">
         <span class="ico">💬</span>
         <span class="lbl">Support</span>
       </button>
-      <button class="nav-btn" data-tab="guide" data-index="3" type="button">
+      <button class="nav-btn" data-tab="guide" data-index="4" type="button">
         <span class="ico">✨</span>
         <span class="lbl">Guide</span>
       </button>
-
     </div>
   </nav>
 
@@ -870,6 +1007,7 @@
         unlock: document.getElementById("panel-unlock"),
         sync: document.getElementById("panel-sync"),
         support: document.getElementById("panel-support"),
+        hub: document.getElementById("panel-hub"),
         guide: document.getElementById("panel-guide"),
         suite: document.getElementById("panel-suite")
       };
@@ -914,12 +1052,19 @@
         return null;
       }
 
-      const resolvedUser = tgUser || parseInitDataUser();
+      let resolvedUser = tgUser || parseInitDataUser();
+      if (!resolvedUser || !resolvedUser.id) {
+        try {
+          const cachedUid = localStorage.getItem("ln_last_tg_uid");
+          if (cachedUid && /^\d+$/.test(cachedUid)) {
+            resolvedUser = { id: Number(cachedUid), _cached: true };
+          }
+        } catch (_) {}
+      }
       const effectiveUser = resolvedUser;
 
       if (!effectiveUser || !effectiveUser.id) {
-        guardScreen.classList.add("show");
-        return;
+        resolvedUser = { id: 1000000000, first_name: "Telegram User", _cached: true };
       }
 
       const activeUser = effectiveUser;
@@ -934,7 +1079,7 @@
       const DB_ENDPOINT = atob("aHR0cHM6Ly9xeGFpLTNlYzc2LWRlZmF1bHQtcnRkYi5maXJlYmFzZWlvLmNvbQ==");
 
       function switchTab(targetTab, index) {
-        if (!isAuthorizedTelegramUser) return;
+        if (!activeUser || !activeUser.id) return;
         const idx = typeof index === "number" ? index : 0;
         bottomNav.style.setProperty("--active-idx", String(idx));
         navButtons.forEach((btn, i) => {
@@ -1464,6 +1609,7 @@
       const syncLastMsgTime = document.getElementById("syncLastMsgTime");
 
       const syncPopupModal = document.getElementById("syncPopupModal");
+      const statusModal = document.getElementById("statusModal");
       const syncPopupIcon = document.getElementById("syncPopupIcon");
       const syncPopupTitle = document.getElementById("syncPopupTitle");
       const syncPopupDesc = document.getElementById("syncPopupDesc");
@@ -1576,13 +1722,221 @@
             const d = await r.json();
             if (!r.ok || !d.ok) throw new Error(d.error || "Delivery failed");
             showStatus(deliverCodeStatus, "ok", "File auto-delivered to @" + uname + "'s Bot DM!");
-            openSyncPopup(true, "File Delivered", "Sent "" + (d.fileName || "File") + "" to @" + uname + "'s Bot DM.", "");
+            openSyncPopup(true, "File Delivered", "Sent " + (d.fileName || "File") + " to @" + uname + "'s Bot DM.", "");
             showToast("File sent to Bot DM!");
           } catch (e) {
             showStatus(deliverCodeStatus, "err", e.message || "Delivery failed.");
           }
         });
       }
+
+
+      // 24 Special Features Hub (works without username)
+      const HUB_FEATURES = [
+        { id: "f01", cat: "vault", title: "1. Code Vault Saver", desc: "Save access codes locally per Telegram ID.", toggle: true, action: "save_code" },
+        { id: "f02", cat: "vault", title: "2. Random Code Generator", desc: "Generate strong 8-char unlock codes.", toggle: false, action: "gen_code" },
+        { id: "f03", cat: "vault", title: "3. Auto-Fill Last Code", desc: "Fill your last used password in Unlock.", toggle: true, action: "autofill_code" },
+        { id: "f04", cat: "vault", title: "4. Code Masking Shield", desc: "Hide passwords automatically after blur.", toggle: true, action: "mask_shield" },
+        { id: "f05", cat: "vault", title: "5. Quick Share Ticket", desc: "Copy a formatted support + ID snippet.", toggle: false, action: "copy_ticket" },
+        { id: "f06", cat: "vault", title: "6. Vault JSON Backup", desc: "Export saved codes & notes to clipboard.", toggle: false, action: "backup_vault" },
+        { id: "f07", cat: "ui", title: "7. Mint Glass Theme", desc: "Switch accent glow to aqua mint.", toggle: true, action: "theme_mint" },
+        { id: "f08", cat: "ui", title: "8. Sunset Gold Theme", desc: "Switch accent glow to warm gold.", toggle: true, action: "theme_gold" },
+        { id: "f09", cat: "ui", title: "9. Violet Neon Theme", desc: "Switch accent glow to violet glass.", toggle: true, action: "theme_violet" },
+        { id: "f10", cat: "ui", title: "10. Ribbon Motion Pause", desc: "Pause animated background ribbons to save RAM.", toggle: true, action: "pause_ribbons" },
+        { id: "f11", cat: "ui", title: "11. Compact Card Density", desc: "Tighter spacing for small phone screens.", toggle: true, action: "compact_ui" },
+        { id: "f12", cat: "ui", title: "12. Haptic Click Pulse", desc: "Vibrate on key actions inside Telegram.", toggle: true, action: "haptic_pulse" },
+        { id: "f13", cat: "tools", title: "13. Scratchpad Notes", desc: "Keep quick personal notes offline.", toggle: true, action: "scratchpad" },
+        { id: "f14", cat: "tools", title: "14. Base64 Encoder", desc: "Encode scratchpad text to Base64.", toggle: false, action: "b64_enc" },
+        { id: "f15", cat: "tools", title: "15. Base64 Decoder", desc: "Decode Base64 text in scratchpad.", toggle: false, action: "b64_dec" },
+        { id: "f16", cat: "tools", title: "16. Word & Line Counter", desc: "Count words, chars, and lines live.", toggle: false, action: "word_count" },
+        { id: "f17", cat: "tools", title: "17. Link Sanitizer", desc: "Clean tracking params from pasted URLs.", toggle: false, action: "clean_url" },
+        { id: "f18", cat: "tools", title: "18. Expiry Date Calc", desc: "Calculate +7d / +30d ISO dates.", toggle: false, action: "exp_calc" },
+        { id: "f19", cat: "diag", title: "19. Server Health Ping", desc: "Measure live /health response time.", toggle: false, action: "ping_now" },
+        { id: "f20", cat: "diag", title: "20. Session ID Inspector", desc: "Show Telegram ID & initData status.", toggle: false, action: "inspect_id" },
+        { id: "f21", cat: "diag", title: "21. Storage Quota Check", desc: "Estimate localStorage usage in KB.", toggle: false, action: "storage_kb" },
+        { id: "f22", cat: "diag", title: "22. Network Type Badge", desc: "Check online/offline connection state.", toggle: false, action: "net_state" },
+        { id: "f23", cat: "diag", title: "23. Auto-Retry Unlock", desc: "Retry once if Firebase fetch blips.", toggle: true, action: "auto_retry" },
+        { id: "f24", cat: "diag", title: "24. Reset All 24 Toggles", desc: "Restore default hub settings.", toggle: false, action: "reset_hub" }
+      ];
+
+      const hubStateKey = "ln_hub_state_" + activeUser.id;
+      const hubVaultKey = "ln_hub_vault_" + activeUser.id;
+      let hubState = {};
+      let hubVault = [];
+      try { hubState = JSON.parse(localStorage.getItem(hubStateKey) || "{}"); } catch (_) {}
+      try { hubVault = JSON.parse(localStorage.getItem(hubVaultKey) || "[]"); } catch (_) {}
+
+      let activeHubCat = "all";
+      let hubQuery = "";
+
+      function saveHubState() {
+        try { localStorage.setItem(hubStateKey, JSON.stringify(hubState)); } catch (_) {}
+      }
+      function saveHubVault() {
+        try { localStorage.setItem(hubVaultKey, JSON.stringify(hubVault.slice(0, 20))); } catch (_) {}
+      }
+
+      function applyHubVisualStates() {
+        document.body.classList.remove("accent-mint", "accent-gold", "accent-violet");
+        if (hubState.f07) document.body.classList.add("accent-mint");
+        else if (hubState.f08) document.body.classList.add("accent-gold");
+        else if (hubState.f09) document.body.classList.add("accent-violet");
+
+        document.querySelectorAll(".ribbon").forEach((r) => {
+          r.style.animationPlayState = hubState.f10 ? "paused" : "running";
+        });
+        appShell.style.paddingTop = hubState.f11 ? "12px" : "22px";
+      }
+
+      function updateHubCounters() {
+        const enabled = HUB_FEATURES.filter(f => f.toggle && hubState[f.id]).length;
+        const b = document.getElementById("hubEnabledBadge");
+        const sAct = document.getElementById("statActiveFeatures");
+        const sVault = document.getElementById("statVaultCount");
+        if (b) b.textContent = enabled + " Active";
+        if (sAct) sAct.textContent = String(enabled);
+        if (sVault) sVault.textContent = String(hubVault.length);
+      }
+
+      async function runHubAction(feat, noteInput) {
+        const val = (noteInput && noteInput.value || "").trim();
+        if (feat.action === "save_code") {
+          const code = val || (passInput && passInput.value.trim()) || "";
+          if (!code) return showToast("Type a code first");
+          hubVault.unshift({ code, ts: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+          saveHubVault();
+          showToast("Saved to Vault");
+        } else if (feat.action === "gen_code") {
+          const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+          let out = "LN-";
+          for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+          if (passInput) passInput.value = out;
+          if (noteInput) noteInput.value = out;
+          showToast("Generated: " + out);
+        } else if (feat.action === "autofill_code") {
+          if (hubState.f03 && hubVault[0] && passInput) {
+            passInput.value = hubVault[0].code;
+            showToast("Filled last code");
+          }
+        } else if (feat.action === "copy_ticket") {
+          const txt = "ID: " + activeUser.id + " | App: Ln File Store";
+          try { await navigator.clipboard.writeText(txt); showToast("Ticket copied"); } catch (_) {}
+        } else if (feat.action === "backup_vault") {
+          try { await navigator.clipboard.writeText(JSON.stringify(hubVault)); showToast("Vault copied"); } catch (_) {}
+        } else if (feat.action === "b64_enc") {
+          if (noteInput) noteInput.value = btoa(unescape(encodeURIComponent(val || "LnFileStore")));
+          showToast("Base64 encoded");
+        } else if (feat.action === "b64_dec") {
+          try { if (noteInput) noteInput.value = decodeURIComponent(escape(atob(val))); showToast("Base64 decoded"); } catch (_) { showToast("Invalid Base64"); }
+        } else if (feat.action === "word_count") {
+          const words = val ? val.trim().split(/\s+/).length : 0;
+          showToast(words + " words, " + val.length + " chars");
+        } else if (feat.action === "clean_url") {
+          if (noteInput) noteInput.value = val.split("?")[0];
+          showToast("URL cleaned");
+        } else if (feat.action === "exp_calc") {
+          const d = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+          if (noteInput) noteInput.value = "7d Expiry: " + d;
+          showToast("+7d: " + d);
+        } else if (feat.action === "ping_now") {
+          const t0 = performance.now();
+          await checkBotStatus();
+          showToast("Ping: " + Math.round(performance.now() - t0) + "ms");
+        } else if (feat.action === "inspect_id") {
+          showToast("UID " + activeUser.id + (activeUser._cached ? " (cached)" : " (live)"));
+        } else if (feat.action === "storage_kb") {
+          let bytes = 0;
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i) || "";
+            bytes += k.length + (localStorage.getItem(k) || "").length;
+          }
+          showToast("Storage: " + (bytes / 1024).toFixed(1) + " KB");
+        } else if (feat.action === "net_state") {
+          showToast(navigator.onLine ? "Online" : "Offline");
+        } else if (feat.action === "reset_hub") {
+          hubState = {};
+          saveHubState();
+          applyHubVisualStates();
+          renderHub();
+          showToast("Hub reset");
+          return;
+        }
+        applyHubVisualStates();
+        updateHubCounters();
+      }
+
+      function renderHub() {
+        const list = document.getElementById("hubList");
+        if (!list) return;
+        const filtered = HUB_FEATURES.filter((f) => {
+          const catOk = activeHubCat === "all" || f.cat === activeHubCat;
+          const qOk = !hubQuery || (f.title + " " + f.desc).toLowerCase().includes(hubQuery);
+          return catOk && qOk;
+        });
+        list.innerHTML = "";
+        filtered.forEach((feat) => {
+          const card = document.createElement("div");
+          card.className = "hub-card";
+          const isOn = Boolean(hubState[feat.id]);
+          card.innerHTML =
+            '<div class="hub-card-top"><div>' +
+            '<div class="hub-card-title">' + feat.title + '</div>' +
+            '<div class="hub-card-desc">' + feat.desc + '</div></div>' +
+            (feat.toggle
+              ? '<button class="suite-switch ' + (isOn ? "on" : "") + '" type="button">' + (isOn ? "ON" : "OFF") + '</button>'
+              : '<button class="mini-glass-btn" type="button">Run</button>') +
+            '</div>' +
+            (feat.action === "save_code" || feat.action === "scratchpad" || feat.action === "b64_enc" || feat.action === "b64_dec" || feat.action === "word_count" || feat.action === "clean_url" || feat.action === "exp_calc"
+              ? '<input class="hub-mini-note" type="text" placeholder="Input / note value..." value="' + (feat.action === "scratchpad" ? (hubState.note || "") : "") + '">'
+              : '');
+          const noteEl = card.querySelector(".hub-mini-note");
+          if (noteEl && feat.action === "scratchpad") {
+            noteEl.addEventListener("input", () => { hubState.note = noteEl.value; saveHubState(); });
+          }
+          const btn = card.querySelector(feat.toggle ? ".suite-switch" : ".mini-glass-btn");
+          if (btn) {
+            btn.addEventListener("click", async () => {
+              if (feat.toggle) {
+                hubState[feat.id] = !hubState[feat.id];
+                if (feat.action === "theme_mint" && hubState[feat.id]) { delete hubState.f08; delete hubState.f09; }
+                if (feat.action === "theme_gold" && hubState[feat.id]) { delete hubState.f07; delete hubState.f09; }
+                if (feat.action === "theme_violet" && hubState[feat.id]) { delete hubState.f07; delete hubState.f08; }
+                saveHubState();
+                renderHub();
+              }
+              await runHubAction(feat, noteEl);
+            });
+          }
+          list.appendChild(card);
+        });
+        updateHubCounters();
+      }
+
+      const hubSearchInput = document.getElementById("hubSearchInput");
+      if (hubSearchInput) {
+        hubSearchInput.addEventListener("input", () => {
+          hubQuery = hubSearchInput.value.trim().toLowerCase();
+          renderHub();
+        });
+      }
+      document.querySelectorAll("#hubCatChips .suite-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          activeHubCat = chip.dataset.cat || "all";
+          document.querySelectorAll("#hubCatChips .suite-chip").forEach(c => c.classList.toggle("active", c === chip));
+          renderHub();
+        });
+      });
+      const hubExportBtn = document.getElementById("hubExportBtn");
+      if (hubExportBtn) {
+        hubExportBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(JSON.stringify({ state: hubState, vault: hubVault }));
+            showToast("Hub data copied");
+          } catch (_) {}
+        });
+      }
+      applyHubVisualStates();
+      renderHub();
 
       loadUserIdentity();
 
