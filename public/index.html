@@ -1087,7 +1087,7 @@
           btn.classList.toggle("active", active);
         });
         Object.keys(panels).forEach((key) => {
-          panels[key].classList.toggle("active", key === targetTab);
+          if (panels[key]) panels[key].classList.toggle("active", key === targetTab);
         });
         if (tg && tg.HapticFeedback) {
           tg.HapticFeedback.impactOccurred("light");
@@ -1109,7 +1109,7 @@
       }
 
       // Unlock by password (never lists file names or browse catalog)
-      document.getElementById("unlockBtn").addEventListener("click", async () => {
+      const unlockBtnEl = document.getElementById("unlockBtn"); if (unlockBtnEl) unlockBtnEl.addEventListener("click", async () => {
         const pass = document.getElementById("passInput").value.trim();
         const statusEl = document.getElementById("unlockStatus");
         const resultCard = document.getElementById("resultCard");
@@ -1224,14 +1224,14 @@
       // 1) Password show/hide toggle
       const passInput = document.getElementById("passInput");
       const togglePassBtn = document.getElementById("togglePassBtn");
-      togglePassBtn.addEventListener("click", () => {
+      if (togglePassBtn) togglePassBtn.addEventListener("click", () => {
         const isPwd = passInput.type === "password";
         passInput.type = isPwd ? "text" : "password";
         togglePassBtn.textContent = isPwd ? "🙈" : "👁";
       });
 
       // Enter key submits unlock
-      passInput.addEventListener("keydown", (ev) => {
+      if (passInput) passInput.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") document.getElementById("unlockBtn").click();
       });
 
@@ -1264,7 +1264,7 @@
 
       // 3) Copy link & clear result
       const downloadLink = document.getElementById("downloadLink");
-      document.getElementById("copyLinkBtn").addEventListener("click", async () => {
+      const copyLinkBtnEl = document.getElementById("copyLinkBtn"); if (copyLinkBtnEl) copyLinkBtnEl.addEventListener("click", async () => {
         const href = downloadLink.getAttribute("href") || "";
         if (!href) return showToast("No link to copy");
         try {
@@ -1274,7 +1274,7 @@
           showToast("Copy not supported");
         }
       });
-      document.getElementById("clearResultBtn").addEventListener("click", () => {
+      const clearResultBtnEl = document.getElementById("clearResultBtn"); if (clearResultBtnEl) clearResultBtnEl.addEventListener("click", () => {
         document.getElementById("resultCard").classList.remove("show");
         passInput.value = "";
         clearInterval(countdownInterval);
@@ -1318,7 +1318,7 @@
           container.appendChild(row);
         });
       }
-      document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      const clearHistoryBtnEl = document.getElementById("clearHistoryBtn"); if (clearHistoryBtnEl) clearHistoryBtnEl.addEventListener("click", () => {
         localStorage.removeItem(histKey);
         renderHistory();
         showToast("History cleared");
@@ -1328,13 +1328,13 @@
       // 5) Support character counter + 2MB screenshot guard
       const supportText = document.getElementById("supportText");
       const charCounter = document.getElementById("charCounter");
-      supportText.addEventListener("input", () => {
+      if (supportText) supportText.addEventListener("input", () => {
         charCounter.textContent = supportText.value.length + " / 1000";
       });
 
       // Screenshot preview
       let selectedPhotoDataUrl = "";
-      document.getElementById("supportPhoto").addEventListener("change", (e) => {
+      const supportPhotoEl = document.getElementById("supportPhoto"); if (supportPhotoEl) supportPhotoEl.addEventListener("change", (e) => {
         const file = e.target.files && e.target.files[0];
         const img = document.getElementById("photoPreview");
         if (!file) {
@@ -1357,7 +1357,7 @@
       });
 
       // Direct support relay to Admin via Firebase supportTickets + bot config adminId
-      document.getElementById("sendSupportBtn").addEventListener("click", async () => {
+      const sendSupportBtnEl = document.getElementById("sendSupportBtn"); if (sendSupportBtnEl) sendSupportBtnEl.addEventListener("click", async () => {
         const text = document.getElementById("supportText").value.trim();
         const statusEl = document.getElementById("supportStatus");
 
@@ -1438,26 +1438,26 @@
         if (okData) {
           statusChip.classList.remove("off");
           statusChipText.textContent = "Bot Online";
-          document.getElementById("modalStatusDesc").textContent = "Web service is running.";
-          document.getElementById("modalServiceVal").textContent = "Healthy";
-          document.getElementById("modalUptimeVal").textContent = fmtUptime(okData.uptimeSec);
+          const mDesc = document.getElementById("modalStatusDesc"); if (mDesc) mDesc.textContent = "Web service is running.";
+          const mSvc = document.getElementById("modalServiceVal"); if (mSvc) mSvc.textContent = "Healthy";
+          const mUp = document.getElementById("modalUptimeVal"); if (mUp) mUp.textContent = fmtUptime(okData.uptimeSec);
         } else {
           statusChip.classList.add("off");
           statusChipText.textContent = "Status N/A";
-          document.getElementById("modalStatusDesc").textContent = "Could not reach /health endpoint.";
-          document.getElementById("modalServiceVal").textContent = "Offline";
-          document.getElementById("modalUptimeVal").textContent = "--";
+          const mDesc2 = document.getElementById("modalStatusDesc"); if (mDesc2) mDesc2.textContent = "Could not reach /health endpoint.";
+          const mSvc2 = document.getElementById("modalServiceVal"); if (mSvc2) mSvc2.textContent = "Offline";
+          const mUp2 = document.getElementById("modalUptimeVal"); if (mUp2) mUp2.textContent = "--";
         }
       }
 
-      statusChip.addEventListener("click", () => {
+      if (statusChip) statusChip.addEventListener("click", () => {
         statusModal.classList.add("show");
         checkBotStatus();
       });
-      document.getElementById("closeStatusBtn").addEventListener("click", () => {
+      const closeStatusBtnEl = document.getElementById("closeStatusBtn"); if (closeStatusBtnEl) closeStatusBtnEl.addEventListener("click", () => {
         statusModal.classList.remove("show");
       });
-      document.getElementById("refreshStatusBtn").addEventListener("click", checkBotStatus);
+      const refreshStatusBtnEl = document.getElementById("refreshStatusBtn"); if (refreshStatusBtnEl) refreshStatusBtnEl.addEventListener("click", checkBotStatus);
       checkBotStatus();
       setInterval(checkBotStatus, 30000);
 
