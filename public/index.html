@@ -752,7 +752,7 @@
           <div class="section-title" style="margin:0;">Sync Bot Account</div>
           <span id="syncBadge" class="meta-badge">Not Checked</span>
         </div>
-        <p class="section-desc">Enter your Telegram username and tap Done Check. If you messaged the bot, a popup appears and your code auto-delivers the file.</p>
+        <p class="section-desc">Enter your Telegram username and tap Done Check. DB sync signs whether they sent /start, then code auto-delivers to their bot DM.</p>
         <div style="display:grid;grid-template-columns:1fr;gap:10px;">
           <input id="syncUsernameInput" class="glass-input" type="text" placeholder="@username (e.g. ansuvaya)" autocomplete="off">
           <button id="saveSyncBtn" class="glass-btn" type="button">Done Check</button>
@@ -1543,10 +1543,10 @@
             renderSyncData(d);
             if (d.hasMessagedBot) {
               showStatus(syncStatusMsg, "ok", "@" + uname + " synced! Bot message found.");
-              openSyncPopup(true, "Synced With Bot", "@" + uname + " has messaged the bot. Ready for auto file delivery.", d.lastBotMsg || "");
+              openSyncPopup(true, "DB Synced (/start)", "@" + uname + " (ID: " + (d.userId || "") + ") is signed in DB. Ready for auto delivery.", d.lastBotMsg || "");
             } else {
               showStatus(syncStatusMsg, "err", "No bot message found for @" + uname + ".");
-              openSyncPopup(false, "No Bot Message Yet", "Please send any message to the bot from @" + uname + ", then tap Done Check again.", "");
+              openSyncPopup(false, "Not Signed In DB", "Please send /start to the bot from @" + uname + " so DB saves name, username & ID, then tap Done Check.", "");
             }
           } catch (e) {
             showStatus(syncStatusMsg, "err", e.message || "Could not check right now.");
